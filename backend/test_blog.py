@@ -18,27 +18,27 @@ def test_create_post_property(title, content, author):
     """Property-based test for creating posts"""
     # Initialize database
     init_db()
-    
+
     # Connect to DB
     conn = get_db_connection()
     cursor = conn.cursor()
-    
+
     # Insert a post with the generated data
     cursor.execute(
         'INSERT INTO posts (title, content, author) VALUES (?, ?, ?)',
         (title, content, author)
     )
     post_id = cursor.lastrowid
-    
+
     # Retrieve the post
     cursor.execute('SELECT * FROM posts WHERE id = ?', (post_id,))
     row = cursor.fetchone()
-    
+
     # Assert that the retrieved data matches what we inserted
     assert row['title'] == title
     assert row['content'] == content
     assert row['author'] == author
-    
+
     conn.close()
 
 
@@ -46,37 +46,37 @@ def test_basic_db_operations():
     """Basic test for database operations"""
     # Initialize database
     init_db()
-    
+
     # Connect to DB
     conn = get_db_connection()
     cursor = conn.cursor()
-    
+
     # Test inserting a post
     title = "Test Post"
     content = "This is test content"
     author = "Test Author"
-    
+
     cursor.execute(
         'INSERT INTO posts (title, content, author) VALUES (?, ?, ?)',
         (title, content, author)
     )
     post_id = cursor.lastrowid
-    
+
     # Commit and close connection
     conn.commit()
     conn.close()
-    
+
     # Reopen connection to fetch the post
     conn = get_db_connection()
     cursor = conn.cursor()
-    
+
     cursor.execute('SELECT * FROM posts WHERE id = ?', (post_id,))
     row = cursor.fetchone()
-    
+
     assert row['title'] == title
     assert row['content'] == content
     assert row['author'] == author
-    
+
     # Clean up
     cursor.execute('DELETE FROM posts WHERE id = ?', (post_id,))
     conn.commit()
