@@ -8,6 +8,32 @@ import aiosqlite
 import datetime
 from typing import Dict, List, Optional
 import os
+import json
+from jsonschema import validate, ValidationError
+
+
+# JSON Schemas
+POST_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "title": {"type": "string", "minLength": 1, "maxLength": 255},
+        "content": {"type": "string", "minLength": 1},
+        "author": {"type": "string", "minLength": 1, "maxLength": 255}
+    },
+    "required": ["title", "content"],
+    "additionalProperties": False
+}
+
+POST_UPDATE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "title": {"type": "string", "minLength": 1, "maxLength": 255},
+        "content": {"type": "string", "minLength": 1},
+        "author": {"type": "string", "minLength": 1, "maxLength": 255}
+    },
+    "required": ["title", "content"],
+    "additionalProperties": False
+}
 
 
 # Database setup
@@ -69,14 +95,20 @@ async def get_post(request):
 
 
 async def create_post(request):
-    data = await request.json()
+    try:
+        data = await request.json()
+    except Exception:
+        return JSONResponse({'error': 'Invalid JSON'}, status_code=400)
+
+    # Validate the incoming data against the schema
+    try:
+        validate(instance=data, schema=POST_SCHEMA)
+    except ValidationError as e:
+        return JSONResponse({'error': f'Validation error: {e.message}'}, status_code=400)
 
     title = data.get('title')
     content = data.get('content')
     author = data.get('author', 'Anonymous')
-
-    if not title or not content:
-        return JSONResponse({'error': 'Title and content are required'}, status_code=400)
 
     async with aiosqlite.connect('blog.db') as db:
         await db.execute(
@@ -105,14 +137,21 @@ async def create_post(request):
 
 async def update_post(request):
     post_id = int(request.path_params['post_id'])
-    data = await request.json()
+
+    try:
+        data = await request.json()
+    except Exception:
+        return JSONResponse({'error': 'Invalid JSON'}, status_code=400)
+
+    # Validate the incoming data against the update schema
+    try:
+        validate(instance=data, schema=POST_UPDATE_SCHEMA)
+    except ValidationError as e:
+        return JSONResponse({'error': f'Validation error: {e.message}'}, status_code=400)
 
     title = data.get('title')
     content = data.get('content')
     author = data.get('author')
-
-    if not title or not content:
-        return JSONResponse({'error': 'Title and content are required'}, status_code=400)
 
     async with aiosqlite.connect('blog.db') as db:
         async with db.execute('SELECT id FROM posts WHERE id = ?', (post_id,)) as cursor:

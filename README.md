@@ -135,6 +135,22 @@ sqitch verify
 sqitch add new_feature -n "Add new feature to the database"
 ```
 
+## API Validation
+
+The API endpoints include JSON Schema validation for request bodies:
+
+- **POST /api/posts/**: Validates that the request body contains:
+  - `title`: String, minimum length 1, maximum length 255
+  - `content`: String, minimum length 1
+  - `author`: String, minimum length 1, maximum length 255 (optional, defaults to "Anonymous")
+
+- **PUT /api/posts/{id}**: Validates that the request body contains:
+  - `title`: String, minimum length 1, maximum length 255
+  - `content`: String, minimum length 1
+  - `author`: String, minimum length 1, maximum length 255
+
+All endpoints return appropriate error messages when validation fails.
+
 ## Development
 
 The application follows a clean separation between frontend and backend. The frontend communicates with the backend via HTTP requests to the API endpoints.

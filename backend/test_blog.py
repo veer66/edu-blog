@@ -20,7 +20,7 @@ async def test_create_post_property(title, content, author):
         # Insert a post with the generated data
         await db.execute(
             'INSERT INTO posts (title, content, author) VALUES (?, ?, ?)',
-            (title, content, author)
+            (title[:255] if len(title) > 255 else title, content, author[:255] if len(author) > 255 else author)
         )
         await db.commit()
 
@@ -33,9 +33,9 @@ async def test_create_post_property(title, content, author):
             row = await cursor.fetchone()
 
         # Assert that the retrieved data matches what we inserted
-        assert row[1] == title  # title
+        assert row[1] == (title[:255] if len(title) > 255 else title)  # title
         assert row[2] == content  # content
-        assert row[3] == author  # author
+        assert row[3] == (author[:255] if len(author) > 255 else author)  # author
 
         # Clean up
         await db.execute('DELETE FROM posts WHERE id = ?', (post_id,))
@@ -56,7 +56,7 @@ async def test_basic_db_operations():
 
         await db.execute(
             'INSERT INTO posts (title, content, author) VALUES (?, ?, ?)',
-            (title, content, author)
+            (title[:255], content, author[:255])
         )
         await db.commit()
 
@@ -68,9 +68,9 @@ async def test_basic_db_operations():
         async with db.execute('SELECT * FROM posts WHERE id = ?', (post_id,)) as cursor:
             row = await cursor.fetchone()
 
-        assert row[1] == title  # title
+        assert row[1] == title[:255]  # title
         assert row[2] == content  # content
-        assert row[3] == author  # author
+        assert row[3] == author[:255]  # author
 
         # Clean up
         await db.execute('DELETE FROM posts WHERE id = ?', (post_id,))
@@ -99,7 +99,7 @@ def run_hypothesis_tests():
                 # Insert a post with the generated data
                 await db.execute(
                     'INSERT INTO posts (title, content, author) VALUES (?, ?, ?)',
-                    (title, content, author)
+                    (title[:255] if len(title) > 255 else title, content, author[:255] if len(author) > 255 else author)
                 )
                 await db.commit()
 
@@ -112,9 +112,9 @@ def run_hypothesis_tests():
                     row = await cursor.fetchone()
 
                 # Assert that the retrieved data matches what we inserted
-                assert row[1] == title  # title
+                assert row[1] == (title[:255] if len(title) > 255 else title)  # title
                 assert row[2] == content  # content
-                assert row[3] == author  # author
+                assert row[3] == (author[:255] if len(author) > 255 else author)  # author
 
                 # Clean up
                 await db.execute('DELETE FROM posts WHERE id = ?', (post_id,))

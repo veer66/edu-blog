@@ -3,3 +3,4 @@ starlette==0.35.0
 uvicorn==0.24.0
 hypothesis==6.92.0
 aiosqlite==0.19.0
+jsonschema==4.26.0
