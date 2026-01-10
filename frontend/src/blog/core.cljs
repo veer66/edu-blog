@@ -72,78 +72,100 @@
 
 (defn render-posts-list []
   (let [posts (:posts @app-state)
-        container (create-element "div" {:class "posts-container"})]
+        container (create-element "div" {:class "container"})]
     (if (empty? posts)
-      (.appendChild container (create-element "p" nil "No posts yet. Create your first post!"))
+      (.appendChild container (create-element "p" {:class "has-text-centered has-text-grey"} "No posts yet. Create your first post!"))
       (doseq [post posts]
-        (let [post-card (create-element "div" {:class "post-card"})
-              title-el (create-element "h3" nil (:title post))
-              content-el (create-element "p" nil (let [content (:content post)
-                                                      excerpt (subs content 0 (min 100 (count content)))]
-                                                  (if (> (count content) 100)
-                                                    (str excerpt "...")
-                                                    excerpt)))
-              meta-el (create-element "p" {:class "post-meta"}
-                                    (str "By " (:author post) " on " (subs (:created_at post) 0 10)))
-              actions-div (create-element "div" {:class "post-actions"})
-              edit-btn (create-element "button"
-                                     {:onclick #(do (swap! app-state assoc :current-post post)
+        (let [post-card (create-element "div" {:class "card mb-4"})
+              card-content (create-element "div" {:class "card-content"})
+              media (create-element "div" {:class "media"})
+              media-content (create-element "div" {:class "media-content"})
+              title-p (create-element "p" {:class "title is-4"} (:title post))
+              subtitle-p (create-element "p" {:class "subtitle is-6"}
+                                       (str "By " (:author post) " on " (subs (:created_at post) 0 10)))
+              content-div (create-element "div" {:class "content"})
+              content-p (create-element "p" nil (let [content (:content post)
+                                                     excerpt (subs content 0 (min 100 (count content)))]
+                                                 (if (> (count content) 100)
+                                                   (str excerpt "...")
+                                                   excerpt)))
+              footer (create-element "footer" {:class "card-footer"})
+              edit-btn (create-element "a"
+                                     {:class "card-footer-item"
+                                      :onclick #(do (swap! app-state assoc :current-post post)
                                                    (render-app))}
                                      "Edit")
-              delete-btn (create-element "button"
-                                       {:onclick #(do (delete-post (:id post)))}
+              delete-btn (create-element "a"
+                                       {:class "card-footer-item has-text-danger"
+                                        :onclick #(do (delete-post (:id post)))}
                                        "Delete")]
-          (.appendChild actions-div edit-btn)
-          (.appendChild actions-div delete-btn)
-          (.appendChild post-card title-el)
-          (.appendChild post-card content-el)
-          (.appendChild post-card meta-el)
-          (.appendChild post-card actions-div)
+          (.appendChild media-content title-p)
+          (.appendChild media-content subtitle-p)
+          (.appendChild media media-content)
+          (.appendChild card-content media)
+          (.appendChild content-div content-p)
+          (.appendChild card-content content-div)
+          (.appendChild post-card card-content)
+          (.appendChild footer edit-btn)
+          (.appendChild footer delete-btn)
+          (.appendChild post-card footer)
           (.appendChild container post-card))))
     container))
 
 (defn render-post-form [current-post]
   (let [is-edit (and current-post (:id current-post))
-        form-div (create-element "div" {:class "post-form"})
+        form-div (create-element "div" {:class "container"})
         title-state (atom (or (:title current-post) ""))
         content-state (atom (or (:content current-post) ""))
         author-state (atom (or (:author current-post) "Anonymous"))
 
-        title-label (create-element "label" nil "Post Title:")
+        form-section (create-element "section" {:class "section"})
+        form-box (create-element "div" {:class "box"})
+        title (create-element "h2" {:class "title is-3"} (if is-edit "Edit Post" "Create New Post"))
+
+        field-title (create-element "div" {:class "field"})
+        label-title (create-element "label" {:class "label"} "Post Title:")
+        control-title (create-element "div" {:class "control"})
         title-input (create-element "input"
                                   {:type "text"
                                    :placeholder "Post Title"
                                    :value @title-state
                                    :onchange #(reset! title-state (.. % -target -value))
-                                   :class "form-input"})
+                                   :class "input"})
 
-        content-label (create-element "label" nil "Post Content:")
+        field-content (create-element "div" {:class "field"})
+        label-content (create-element "label" {:class "label"} "Post Content:")
+        control-content (create-element "div" {:class "control"})
         content-textarea (create-element "textarea"
                                        {:placeholder "Post Content"
                                         :value @content-state
                                         :onchange #(reset! content-state (.. % -target -value))
-                                        :class "form-textarea"})
+                                        :class "textarea"})
 
-        author-label (create-element "label" nil "Author Name:")
+        field-author (create-element "div" {:class "field"})
+        label-author (create-element "label" {:class "label"} "Author Name:")
+        control-author (create-element "div" {:class "control"})
         author-input (create-element "input"
                                    {:type "text"
                                     :placeholder "Author Name"
                                     :value @author-state
                                     :onchange #(reset! author-state (.. % -target -value))
-                                    :class "form-input"})
+                                    :class "input"})
 
-        actions-div (create-element "div" {:class "form-actions"})
+        field-actions (create-element "div" {:class "field is-grouped"})
+        control-actions (create-element "div" {:class "control"})
         submit-btn (create-element "button"
                                  {:onclick #(if is-edit
                                               (update-post (:id current-post) {:title @title-state :content @content-state :author @author-state})
                                               (create-post {:title @title-state :content @content-state :author @author-state}))
-                                  :class "btn-primary"}
+                                  :class "button is-primary"}
                                  (if is-edit "Update Post" "Create Post"))
+        control-cancel (create-element "div" {:class "control"})
         cancel-btn (if is-edit
                      (create-element "button"
                                    {:onclick #(do (swap! app-state assoc :current-post nil)
                                                  (render-app))
-                                    :class "btn-secondary"}
+                                    :class "button is-light"}
                                    "Cancel")
                      nil)]
 
@@ -152,17 +174,30 @@
     (set! (.-onchange content-textarea) #(reset! content-state (.. % -target -value)))
     (set! (.-onchange author-input) #(reset! author-state (.. % -target -value)))
 
-    (.appendChild form-div (create-element "h2" nil (if is-edit "Edit Post" "Create New Post")))
-    (.appendChild form-div title-label)
-    (.appendChild form-div title-input)
-    (.appendChild form-div content-label)
-    (.appendChild form-div content-textarea)
-    (.appendChild form-div author-label)
-    (.appendChild form-div author-input)
-    (.appendChild actions-div submit-btn)
+    (.appendChild form-box title)
+    (.appendChild control-title title-input)
+    (.appendChild field-title label-title)
+    (.appendChild field-title control-title)
+    (.appendChild form-box field-title)
+
+    (.appendChild control-content content-textarea)
+    (.appendChild field-content label-content)
+    (.appendChild field-content control-content)
+    (.appendChild form-box field-content)
+
+    (.appendChild control-author author-input)
+    (.appendChild field-author label-author)
+    (.appendChild field-author control-author)
+    (.appendChild form-box field-author)
+
+    (.appendChild control-actions submit-btn)
+    (.appendChild field-actions control-actions)
     (when cancel-btn
-      (.appendChild actions-div cancel-btn))
-    (.appendChild form-div actions-div)
+      (.appendChild control-cancel cancel-btn)
+      (.appendChild field-actions control-cancel))
+    (.appendChild form-box field-actions)
+    (.appendChild form-section form-box)
+    (.appendChild form-div form-section)
     form-div))
 
 (defn render-app []
@@ -170,43 +205,57 @@
         current-post (:current-post @app-state)
         loading (:loading @app-state)
 
+        hero (create-element "section" {:class "hero is-primary"})
+        hero-body (create-element "div" {:class "hero-body"})
         container (create-element "div" {:class "container"})
-        header (create-element "header" {:class "header"}
-                        (create-element "h1" nil "Simple Blog Engine"))
-        main (create-element "main" {:class "main-content"})
+        title (create-element "h1" {:class "title"} "Simple Blog Engine")
+
+        section (create-element "section" {:class "section"})
+        content-container (create-element "div" {:class "container"})
+        columns (create-element "div" {:class "columns"})
+        column (create-element "div" {:class "column is-three-quarters"})
+
         footer (create-element "footer" {:class "footer"}
-                        (create-element "p" nil "Simple Blog Engine"))]
+                        (create-element "div" {:class "content has-text-centered"}
+                          (create-element "p" nil "Simple Blog Engine")))]
 
     ; Clear the container
     (set! (.-innerHTML app-container) "")
 
-    ; Add header
-    (.appendChild container header)
+    ; Build header
+    (.appendChild hero-body container)
+    (.appendChild container title)
+    (.appendChild hero hero-body)
+    (.appendChild app-container hero)
 
     ; Add main content based on state
     (if loading
-      (.appendChild main (create-element "div" {:class "loading"} "Loading posts..."))
+      (let [notification (create-element "div" {:class "notification is-info"})
+            loader (create-element "p" nil "Loading posts...")]
+        (.appendChild notification loader)
+        (.appendChild column notification))
       (if current-post
-        (.appendChild main (render-post-form current-post))
-        (.appendChild main (render-posts-list))))
+        (.appendChild column (render-post-form current-post))
+        (.appendChild column (render-posts-list))))
 
     ; Add actions for creating new post if not editing
     (when-not current-post
-      (let [actions-div (create-element "div" {:class "actions"})
+      (let [button-div (create-element "div" {:class "field is-grouped is-grouped-centered"})
             create-btn (create-element "button"
                                      {:onclick #(do (swap! app-state assoc :current-post {})
                                                    (render-app))
-                                      :class "btn-primary"}
+                                      :class "button is-success is-large"}
                                      "Create New Post")]
-        (.appendChild actions-div create-btn)
-        (.appendChild main actions-div)))
+        (.appendChild button-div create-btn)
+        (.appendChild column button-div)))
 
-    ; Add main and footer
-    (.appendChild container main)
-    (.appendChild container footer)
+    (.appendChild columns column)
+    (.appendChild content-container columns)
+    (.appendChild section content-container)
+    (.appendChild app-container section)
 
-    ; Append to the app container
-    (.appendChild app-container container)))
+    ; Add footer
+    (.appendChild app-container footer)))
 
 (defn ^:export init []
   (fetch-posts)
