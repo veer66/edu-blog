@@ -1,8 +1,8 @@
-# Simple Blog Engine
+# edu-blog
 
-A blog engine built with:
+An educational blog platform built with:
 - Backend: Python + Starlette + SQLite + Hypothesis
-- Frontend: ClojureScript + UIx
+- Frontend: ClojureScript + Bulma CSS
 
 ## Architecture
 

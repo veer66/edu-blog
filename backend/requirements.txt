@@ -1,3 +1,4 @@
+# Dependencies for edu-blog
 starlette==0.35.0
 uvicorn==0.24.0
 hypothesis==6.92.0

@@ -121,7 +121,7 @@
 
         form-section (create-element "section" {:class "section"})
         form-box (create-element "div" {:class "box"})
-        title (create-element "h2" {:class "title is-3"} (if is-edit "Edit Post" "Create New Post"))
+        title (create-element "h2" {:class "title is-3"} (str (if is-edit "Edit" "Create New") " Post - edu-blog"))
 
         field-title (create-element "div" {:class "field"})
         label-title (create-element "label" {:class "label"} "Post Title:")
@@ -208,7 +208,7 @@
         hero (create-element "section" {:class "hero is-primary"})
         hero-body (create-element "div" {:class "hero-body"})
         container (create-element "div" {:class "container"})
-        title (create-element "h1" {:class "title"} "Simple Blog Engine")
+        title (create-element "h1" {:class "title"} "edu-blog")
 
         section (create-element "section" {:class "section"})
         content-container (create-element "div" {:class "container"})
@@ -217,7 +217,7 @@
 
         footer (create-element "footer" {:class "footer"}
                         (create-element "div" {:class "content has-text-centered"}
-                          (create-element "p" nil "Simple Blog Engine")))]
+                          (create-element "p" nil "edu-blog")))]
 
     ; Clear the container
     (set! (.-innerHTML app-container) "")
