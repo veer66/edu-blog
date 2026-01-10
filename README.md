@@ -103,23 +103,36 @@ python test_blog.py
 
 ## Database Migrations
 
-The application uses Alembic for database migrations:
+The application uses Sqitch for database migrations. To install Sqitch:
+
+```bash
+# On Ubuntu/Debian:
+sudo apt-get install sqitch
+
+# On macOS with Homebrew:
+brew install sqitch
+
+# On Windows with Chocolatey:
+choco install sqitch
+```
+
+After installing Sqitch, you can manage the database schema:
 
 ```bash
 # Navigate to the backend directory
 cd blog-engine/backend
 
-# Activate the virtual environment
-source venv/bin/activate
+# Deploy the database schema
+sqitch deploy
 
-# Generate a new migration
-alembic revision --autogenerate -m "Description of changes"
+# Revert the database schema
+sqitch revert
 
-# Apply migrations to the database
-alembic upgrade head
+# Verify the database schema
+sqitch verify
 
-# Check current migration status
-alembic current
+# Add a new change (example)
+sqitch add new_feature -n "Add new feature to the database"
 ```
 
 ## Development

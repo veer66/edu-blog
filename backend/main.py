@@ -4,80 +4,71 @@ from starlette.routing import Route, Mount
 from starlette.staticfiles import StaticFiles
 from starlette.middleware import Middleware
 from starlette.middleware.cors import CORSMiddleware
-from models import SessionLocal, Post
-from sqlalchemy.orm import Session
+import aiosqlite
 import datetime
 from typing import Dict, List, Optional
+import os
 
 
 # Database setup
-def init_db():
-    from models import engine
-    from models import Base
-    Base.metadata.create_all(bind=engine)
-
-
-def get_db() -> Session:
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
-
-
-def get_db_connection():
-    from models import engine
-    return engine.connect()
+async def init_db():
+    async with aiosqlite.connect('blog.db') as db:
+        await db.execute('''
+            CREATE TABLE IF NOT EXISTS posts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                content TEXT NOT NULL,
+                author TEXT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+        await db.commit()
 
 
 # API Routes
 async def list_posts(request):
-    from models import SessionLocal
-    db = SessionLocal()
-    try:
-        posts = db.query(Post).order_by(Post.created_at.desc()).all()
-        posts_dict = []
-        for post in posts:
-            posts_dict.append({
-                'id': post.id,
-                'title': post.title,
-                'content': post.content,
-                'author': post.author,
-                'created_at': post.created_at.isoformat() if post.created_at else None,
-                'updated_at': post.updated_at.isoformat() if post.updated_at else None
+    async with aiosqlite.connect('blog.db') as db:
+        async with db.execute('SELECT * FROM posts ORDER BY created_at DESC') as cursor:
+            rows = await cursor.fetchall()
+
+        posts = []
+        for row in rows:
+            posts.append({
+                'id': row[0],
+                'title': row[1],
+                'content': row[2],
+                'author': row[3],
+                'created_at': row[4],
+                'updated_at': row[5]
             })
-        return JSONResponse(posts_dict)
-    finally:
-        db.close()
+
+        return JSONResponse(posts)
 
 
 async def get_post(request):
-    from models import SessionLocal
     post_id = int(request.path_params['post_id'])
 
-    db = SessionLocal()
-    try:
-        post = db.query(Post).filter(Post.id == post_id).first()
+    async with aiosqlite.connect('blog.db') as db:
+        async with db.execute('SELECT * FROM posts WHERE id = ?', (post_id,)) as cursor:
+            row = await cursor.fetchone()
 
-        if post is None:
+        if row is None:
             return JSONResponse({'error': 'Post not found'}, status_code=404)
 
-        post_dict = {
-            'id': post.id,
-            'title': post.title,
-            'content': post.content,
-            'author': post.author,
-            'created_at': post.created_at.isoformat() if post.created_at else None,
-            'updated_at': post.updated_at.isoformat() if post.updated_at else None
+        post = {
+            'id': row[0],
+            'title': row[1],
+            'content': row[2],
+            'author': row[3],
+            'created_at': row[4],
+            'updated_at': row[5]
         }
 
-        return JSONResponse(post_dict)
-    finally:
-        db.close()
+        return JSONResponse(post)
 
 
 async def create_post(request):
-    from models import SessionLocal
     data = await request.json()
 
     title = data.get('title')
@@ -87,28 +78,32 @@ async def create_post(request):
     if not title or not content:
         return JSONResponse({'error': 'Title and content are required'}, status_code=400)
 
-    db = SessionLocal()
-    try:
-        post = Post(title=title, content=content, author=author)
-        db.add(post)
-        db.commit()
-        db.refresh(post)
+    async with aiosqlite.connect('blog.db') as db:
+        await db.execute(
+            'INSERT INTO posts (title, content, author) VALUES (?, ?, ?)',
+            (title, content, author)
+        )
+        await db.commit()
+
+        # Get the ID of the newly inserted post
+        async with db.execute('SELECT last_insert_rowid()') as cursor:
+            post_id = (await cursor.fetchone())[0]
 
         # Return the created post
+        async with db.execute('SELECT * FROM posts WHERE id = ?', (post_id,)) as cursor:
+            row = await cursor.fetchone()
+
         return JSONResponse({
-            'id': post.id,
-            'title': post.title,
-            'content': post.content,
-            'author': post.author,
-            'created_at': post.created_at.isoformat() if post.created_at else None,
-            'updated_at': post.updated_at.isoformat() if post.updated_at else None
+            'id': row[0],
+            'title': row[1],
+            'content': row[2],
+            'author': row[3],
+            'created_at': row[4],
+            'updated_at': row[5]
         }, status_code=201)
-    finally:
-        db.close()
 
 
 async def update_post(request):
-    from models import SessionLocal
     post_id = int(request.path_params['post_id'])
     data = await request.json()
 
@@ -119,53 +114,48 @@ async def update_post(request):
     if not title or not content:
         return JSONResponse({'error': 'Title and content are required'}, status_code=400)
 
-    db = SessionLocal()
-    try:
-        post = db.query(Post).filter(Post.id == post_id).first()
+    async with aiosqlite.connect('blog.db') as db:
+        async with db.execute('SELECT id FROM posts WHERE id = ?', (post_id,)) as cursor:
+            row = await cursor.fetchone()
 
-        if post is None:
-            db.close()
+        if row is None:
             return JSONResponse({'error': 'Post not found'}, status_code=404)
 
-        post.title = title
-        post.content = content
-        post.author = author
-        # Note: SQLAlchemy will handle updated_at automatically if we set it up properly in the model
-
-        db.commit()
-        db.refresh(post)
+        await db.execute(
+            '''UPDATE posts SET title = ?, content = ?, author = ?, updated_at = CURRENT_TIMESTAMP
+               WHERE id = ?''',
+            (title, content, author, post_id)
+        )
+        await db.commit()
 
         # Return the updated post
+        async with db.execute('SELECT * FROM posts WHERE id = ?', (post_id,)) as cursor:
+            row = await cursor.fetchone()
+
         return JSONResponse({
-            'id': post.id,
-            'title': post.title,
-            'content': post.content,
-            'author': post.author,
-            'created_at': post.created_at.isoformat() if post.created_at else None,
-            'updated_at': post.updated_at.isoformat() if post.updated_at else None
+            'id': row[0],
+            'title': row[1],
+            'content': row[2],
+            'author': row[3],
+            'created_at': row[4],
+            'updated_at': row[5]
         })
-    finally:
-        db.close()
 
 
 async def delete_post(request):
-    from models import SessionLocal
     post_id = int(request.path_params['post_id'])
 
-    db = SessionLocal()
-    try:
-        post = db.query(Post).filter(Post.id == post_id).first()
+    async with aiosqlite.connect('blog.db') as db:
+        async with db.execute('SELECT id FROM posts WHERE id = ?', (post_id,)) as cursor:
+            row = await cursor.fetchone()
 
-        if post is None:
-            db.close()
+        if row is None:
             return JSONResponse({'error': 'Post not found'}, status_code=404)
 
-        db.delete(post)
-        db.commit()
+        await db.execute('DELETE FROM posts WHERE id = ?', (post_id,))
+        await db.commit()
 
         return JSONResponse({'message': 'Post deleted successfully'})
-    finally:
-        db.close()
 
 
 # Define routes

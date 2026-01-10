@@ -1,91 +1,85 @@
+import asyncio
+import aiosqlite
 from hypothesis import given, strategies as st
-import sqlite3
 import sys
 import os
 
 # Add the backend directory to the path so we can import main
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '.'))
 
-from main import init_db, get_db_connection
+from main import init_db
 
 
-@given(
-    title=st.text(min_size=1, max_size=100),
-    content=st.text(min_size=1, max_size=1000),
-    author=st.text(min_size=1, max_size=50)
-)
-def test_create_post_property(title, content, author):
+async def test_create_post_property(title, content, author):
     """Property-based test for creating posts"""
     # Initialize database
-    init_db()
+    await init_db()
 
     # Connect to DB
-    conn = get_db_connection()
-    cursor = conn.cursor()
+    async with aiosqlite.connect('blog.db') as db:
+        # Insert a post with the generated data
+        await db.execute(
+            'INSERT INTO posts (title, content, author) VALUES (?, ?, ?)',
+            (title, content, author)
+        )
+        await db.commit()
 
-    # Insert a post with the generated data
-    cursor.execute(
-        'INSERT INTO posts (title, content, author) VALUES (?, ?, ?)',
-        (title, content, author)
-    )
-    post_id = cursor.lastrowid
+        # Get the ID of the newly inserted post
+        async with db.execute('SELECT last_insert_rowid()') as cursor:
+            post_id = (await cursor.fetchone())[0]
 
-    # Retrieve the post
-    cursor.execute('SELECT * FROM posts WHERE id = ?', (post_id,))
-    row = cursor.fetchone()
+        # Retrieve the post
+        async with db.execute('SELECT * FROM posts WHERE id = ?', (post_id,)) as cursor:
+            row = await cursor.fetchone()
 
-    # Assert that the retrieved data matches what we inserted
-    assert row['title'] == title
-    assert row['content'] == content
-    assert row['author'] == author
+        # Assert that the retrieved data matches what we inserted
+        assert row[1] == title  # title
+        assert row[2] == content  # content
+        assert row[3] == author  # author
 
-    conn.close()
+        # Clean up
+        await db.execute('DELETE FROM posts WHERE id = ?', (post_id,))
+        await db.commit()
 
 
-def test_basic_db_operations():
+async def test_basic_db_operations():
     """Basic test for database operations"""
     # Initialize database
-    init_db()
+    await init_db()
 
     # Connect to DB
-    conn = get_db_connection()
-    cursor = conn.cursor()
+    async with aiosqlite.connect('blog.db') as db:
+        # Test inserting a post
+        title = "Test Post"
+        content = "This is test content"
+        author = "Test Author"
 
-    # Test inserting a post
-    title = "Test Post"
-    content = "This is test content"
-    author = "Test Author"
+        await db.execute(
+            'INSERT INTO posts (title, content, author) VALUES (?, ?, ?)',
+            (title, content, author)
+        )
+        await db.commit()
 
-    cursor.execute(
-        'INSERT INTO posts (title, content, author) VALUES (?, ?, ?)',
-        (title, content, author)
-    )
-    post_id = cursor.lastrowid
+        # Get the ID of the newly inserted post
+        async with db.execute('SELECT last_insert_rowid()') as cursor:
+            post_id = (await cursor.fetchone())[0]
 
-    # Commit and close connection
-    conn.commit()
-    conn.close()
+        # Retrieve the post
+        async with db.execute('SELECT * FROM posts WHERE id = ?', (post_id,)) as cursor:
+            row = await cursor.fetchone()
 
-    # Reopen connection to fetch the post
-    conn = get_db_connection()
-    cursor = conn.cursor()
+        assert row[1] == title  # title
+        assert row[2] == content  # content
+        assert row[3] == author  # author
 
-    cursor.execute('SELECT * FROM posts WHERE id = ?', (post_id,))
-    row = cursor.fetchone()
-
-    assert row['title'] == title
-    assert row['content'] == content
-    assert row['author'] == author
-
-    # Clean up
-    cursor.execute('DELETE FROM posts WHERE id = ?', (post_id,))
-    conn.commit()
-    conn.close()
+        # Clean up
+        await db.execute('DELETE FROM posts WHERE id = ?', (post_id,))
+        await db.commit()
 
 
 def run_hypothesis_tests():
     """Function to run hypothesis tests properly"""
-    from hypothesis import given, settings, Verbosity
+    from hypothesis import given, settings
     import hypothesis.strategies as st
 
     # Define a temporary function with the hypothesis decorators
@@ -96,33 +90,38 @@ def run_hypothesis_tests():
     )
     @settings(max_examples=5, deadline=None)
     def temp_test(title, content, author):
-        # Initialize database
-        init_db()
+        async def async_test():
+            # Initialize database
+            await init_db()
 
-        # Connect to DB
-        conn = get_db_connection()
-        cursor = conn.cursor()
+            # Connect to DB
+            async with aiosqlite.connect('blog.db') as db:
+                # Insert a post with the generated data
+                await db.execute(
+                    'INSERT INTO posts (title, content, author) VALUES (?, ?, ?)',
+                    (title, content, author)
+                )
+                await db.commit()
 
-        # Insert a post with the generated data
-        cursor.execute(
-            'INSERT INTO posts (title, content, author) VALUES (?, ?, ?)',
-            (title, content, author)
-        )
-        post_id = cursor.lastrowid
+                # Get the ID of the newly inserted post
+                async with db.execute('SELECT last_insert_rowid()') as cursor:
+                    post_id = (await cursor.fetchone())[0]
 
-        # Retrieve the post
-        cursor.execute('SELECT * FROM posts WHERE id = ?', (post_id,))
-        row = cursor.fetchone()
+                # Retrieve the post
+                async with db.execute('SELECT * FROM posts WHERE id = ?', (post_id,)) as cursor:
+                    row = await cursor.fetchone()
 
-        # Assert that the retrieved data matches what we inserted
-        assert row['title'] == title
-        assert row['content'] == content
-        assert row['author'] == author
+                # Assert that the retrieved data matches what we inserted
+                assert row[1] == title  # title
+                assert row[2] == content  # content
+                assert row[3] == author  # author
 
-        # Clean up
-        cursor.execute('DELETE FROM posts WHERE id = ?', (post_id,))
-        conn.commit()
-        conn.close()
+                # Clean up
+                await db.execute('DELETE FROM posts WHERE id = ?', (post_id,))
+                await db.commit()
+
+        # Run the async test
+        asyncio.run(async_test())
 
     # Execute the test
     temp_test()
@@ -130,7 +129,7 @@ def run_hypothesis_tests():
 
 if __name__ == "__main__":
     # Run the basic test
-    test_basic_db_operations()
+    asyncio.run(test_basic_db_operations())
     print("Basic test passed!")
 
     # Run property-based tests using Hypothesis
