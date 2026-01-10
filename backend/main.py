@@ -168,13 +168,7 @@ routes = [
     Mount('/', app=StaticFiles(directory='../frontend/public', html=True), name="static"),
 ]
 
-# Add CORS middleware
 middleware = [
-    Middleware(CORSMiddleware,
-               allow_origins=["*"],
-               allow_credentials=True,
-               allow_methods=["*"],
-               allow_headers=["*"])
 ]
 
 app = Starlette(routes=routes, middleware=middleware)
