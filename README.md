@@ -101,6 +101,27 @@ To run the tests:
 python test_blog.py
 ```
 
+## Database Migrations
+
+The application uses Alembic for database migrations:
+
+```bash
+# Navigate to the backend directory
+cd blog-engine/backend
+
+# Activate the virtual environment
+source venv/bin/activate
+
+# Generate a new migration
+alembic revision --autogenerate -m "Description of changes"
+
+# Apply migrations to the database
+alembic upgrade head
+
+# Check current migration status
+alembic current
+```
+
 ## Development
 
 The application follows a clean separation between frontend and backend. The frontend communicates with the backend via HTTP requests to the API endpoints.

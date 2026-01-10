@@ -1,3 +1,5 @@
 starlette==0.35.0
 uvicorn==0.24.0
 hypothesis==6.92.0
+SQLAlchemy==2.0.45
+alembic==1.18.0
