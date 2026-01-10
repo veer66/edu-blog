@@ -135,7 +135,14 @@ sqitch verify
 sqitch add new_feature -n "Add new feature to the database"
 ```
 
-## API Validation
+## API Documentation
+
+The API includes OpenAPI documentation with JSON Schema validation:
+
+- **OpenAPI Schema**: Available at `/openapi.json`
+- **Swagger UI**: Available at `/docs`
+
+### JSON Schema Validation
 
 The API endpoints include JSON Schema validation for request bodies:
 

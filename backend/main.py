@@ -1,9 +1,10 @@
 from starlette.applications import Starlette
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, HTMLResponse
 from starlette.routing import Route, Mount
 from starlette.staticfiles import StaticFiles
 from starlette.middleware import Middleware
 from starlette.middleware.cors import CORSMiddleware
+from starlette.requests import Request
 import aiosqlite
 import datetime
 from typing import Dict, List, Optional
@@ -197,6 +198,258 @@ async def delete_post(request):
         return JSONResponse({'message': 'Post deleted successfully'})
 
 
+# OpenAPI Schema Definition
+def get_openapi_schema():
+    return {
+        "openapi": "3.0.0",
+        "info": {
+            "title": "edu-blog API",
+            "description": "API for the edu-blog platform",
+            "version": "1.0.0"
+        },
+        "paths": {
+            "/api/posts/": {
+                "get": {
+                    "summary": "List all posts",
+                    "responses": {
+                        "200": {
+                            "description": "List of blog posts",
+                            "content": {
+                                "application/json": {
+                                    "schema": {
+                                        "type": "array",
+                                        "items": {
+                                            "$ref": "#/components/schemas/Post"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "post": {
+                    "summary": "Create a new post",
+                    "requestBody": {
+                        "required": True,
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NewPost"
+                                }
+                            }
+                        }
+                    },
+                    "responses": {
+                        "201": {
+                            "description": "Post created successfully",
+                            "content": {
+                                "application/json": {
+                                    "schema": {
+                                        "$ref": "#/components/schemas/Post"
+                                    }
+                                }
+                            }
+                        },
+                        "400": {
+                            "description": "Validation error",
+                            "content": {
+                                "application/json": {
+                                    "schema": {
+                                        "$ref": "#/components/schemas/Error"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "/api/posts/{post_id}": {
+                "get": {
+                    "summary": "Get a specific post",
+                    "parameters": [
+                        {
+                            "name": "post_id",
+                            "in": "path",
+                            "required": True,
+                            "schema": {
+                                "type": "integer"
+                            }
+                        }
+                    ],
+                    "responses": {
+                        "200": {
+                            "description": "A single blog post",
+                            "content": {
+                                "application/json": {
+                                    "schema": {
+                                        "$ref": "#/components/schemas/Post"
+                                    }
+                                }
+                            }
+                        },
+                        "404": {
+                            "description": "Post not found"
+                        }
+                    }
+                },
+                "put": {
+                    "summary": "Update a specific post",
+                    "parameters": [
+                        {
+                            "name": "post_id",
+                            "in": "path",
+                            "required": True,
+                            "schema": {
+                                "type": "integer"
+                            }
+                        }
+                    ],
+                    "requestBody": {
+                        "required": True,
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UpdatePost"
+                                }
+                            }
+                        }
+                    },
+                    "responses": {
+                        "200": {
+                            "description": "Post updated successfully",
+                            "content": {
+                                "application/json": {
+                                    "schema": {
+                                        "$ref": "#/components/schemas/Post"
+                                    }
+                                }
+                            }
+                        },
+                        "400": {
+                            "description": "Validation error",
+                            "content": {
+                                "application/json": {
+                                    "schema": {
+                                        "$ref": "#/components/schemas/Error"
+                                    }
+                                }
+                            }
+                        },
+                        "404": {
+                            "description": "Post not found"
+                        }
+                    }
+                },
+                "delete": {
+                    "summary": "Delete a specific post",
+                    "parameters": [
+                        {
+                            "name": "post_id",
+                            "in": "path",
+                            "required": True,
+                            "schema": {
+                                "type": "integer"
+                            }
+                        }
+                    ],
+                    "responses": {
+                        "200": {
+                            "description": "Post deleted successfully",
+                            "content": {
+                                "application/json": {
+                                    "schema": {
+                                        "$ref": "#/components/schemas/DeleteResponse"
+                                    }
+                                }
+                            }
+                        },
+                        "404": {
+                            "description": "Post not found"
+                        }
+                    }
+                }
+            }
+        },
+        "components": {
+            "schemas": {
+                "Post": {
+                    "type": "object",
+                    "properties": {
+                        "id": {"type": "integer", "description": "Unique identifier for the post"},
+                        "title": {"type": "string", "description": "Title of the post"},
+                        "content": {"type": "string", "description": "Content of the post"},
+                        "author": {"type": "string", "description": "Author of the post"},
+                        "created_at": {"type": "string", "format": "date-time", "description": "Creation timestamp"},
+                        "updated_at": {"type": "string", "format": "date-time", "description": "Last update timestamp"}
+                    },
+                    "required": ["id", "title", "content", "author", "created_at", "updated_at"]
+                },
+                "NewPost": {
+                    "type": "object",
+                    "properties": {
+                        "title": {"type": "string", "minLength": 1, "maxLength": 255, "description": "Title of the post"},
+                        "content": {"type": "string", "minLength": 1, "description": "Content of the post"},
+                        "author": {"type": "string", "minLength": 1, "maxLength": 255, "description": "Author of the post (optional)"}
+                    },
+                    "required": ["title", "content"]
+                },
+                "UpdatePost": {
+                    "type": "object",
+                    "properties": {
+                        "title": {"type": "string", "minLength": 1, "maxLength": 255, "description": "Title of the post"},
+                        "content": {"type": "string", "minLength": 1, "description": "Content of the post"},
+                        "author": {"type": "string", "minLength": 1, "maxLength": 255, "description": "Author of the post (optional)"}
+                    },
+                    "required": ["title", "content"]
+                },
+                "Error": {
+                    "type": "object",
+                    "properties": {
+                        "error": {"type": "string", "description": "Error message"}
+                    },
+                    "required": ["error"]
+                },
+                "DeleteResponse": {
+                    "type": "object",
+                    "properties": {
+                        "message": {"type": "string", "description": "Success message"}
+                    },
+                    "required": ["message"]
+                }
+            }
+        }
+    }
+
+
+# OpenAPI endpoint
+async def openapi_json(request):
+    return JSONResponse(get_openapi_schema())
+
+
+# Swagger UI endpoint
+async def swagger_ui(request):
+    swagger_html = """
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <title>edu-blog API Documentation</title>
+        <link rel="stylesheet" type="text/css" href="https://unpkg.com/swagger-ui-dist@latest/swagger-ui.css">
+    </head>
+    <body>
+        <div id="swagger-ui"></div>
+        <script src="https://unpkg.com/swagger-ui-dist@latest/swagger-ui-bundle.js"></script>
+        <script>
+            SwaggerUIBundle({
+                url: '/openapi.json',
+                dom_id: '#swagger-ui'
+            });
+        </script>
+    </body>
+    </html>
+    """
+    return HTMLResponse(swagger_html)
+
+
 # Define routes
 routes = [
     Route('/api/posts/', list_posts, methods=['GET']),
@@ -204,17 +457,25 @@ routes = [
     Route('/api/posts/{post_id:int}', get_post, methods=['GET']),
     Route('/api/posts/{post_id:int}', update_post, methods=['PUT']),
     Route('/api/posts/{post_id:int}', delete_post, methods=['DELETE']),
+    Route('/openapi.json', openapi_json, methods=['GET']),
+    Route('/docs', swagger_ui, methods=['GET']),
     Mount('/', app=StaticFiles(directory='../frontend/public', html=True), name="static"),
 ]
 
+# Add CORS middleware
 middleware = [
+    Middleware(CORSMiddleware,
+               allow_origins=["*"],
+               allow_credentials=True,
+               allow_methods=["*"],
+               allow_headers=["*"])
 ]
 
 app = Starlette(routes=routes, middleware=middleware)
 
 @app.on_event('startup')
 async def startup():
-    init_db()
+    await init_db()
 
 
 if __name__ == '__main__':
