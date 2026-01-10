@@ -1,0 +1,108 @@
+# Simple Blog Engine
+
+A blog engine built with:
+- Backend: Python + Starlette + SQLite + Hypothesis
+- Frontend: ClojureScript + UIx
+
+## Architecture
+
+### Backend
+- `main.py`: Main application with API endpoints
+- `test_blog.py`: Property-based tests using Hypothesis
+- Database: SQLite for simplicity
+
+### Frontend
+- `src/blog/core.cljs`: Main ClojureScript application using UIx
+- `public/index.html`: Main HTML entry point
+- `public/style.css`: Styling for the blog
+
+## Setup Instructions
+
+### Backend Setup
+1. Navigate to the backend directory:
+```bash
+cd blog-engine/backend
+```
+
+2. Create a virtual environment:
+```bash
+python3 -m venv venv
+source venv/bin/activate  # On Windows: venv\\Scripts\\activate
+```
+
+3. Install dependencies:
+```bash
+pip install -r requirements.txt
+```
+
+4. Run tests:
+```bash
+python test_blog.py
+```
+
+5. Start the server:
+```bash
+python -m uvicorn main:app --reload
+```
+
+The backend will be available at `http://localhost:8000`
+
+### Frontend Setup
+1. Navigate to the frontend directory:
+```bash
+cd blog-engine/frontend
+```
+
+2. Install Clojure (requires Java 8+):
+```bash
+# On Linux/macOS:
+curl -O https://download.clojure.org/install/linux-install-1.11.1.1189.sh
+chmod +x linux-install-1.11.1.1189.sh
+sudo ./linux-install-1.11.1.1189.sh
+
+# On Windows:
+# Download and run the installer from https://clojure.org/guides/install_clojure
+```
+
+3. Install shadow-cljs globally:
+```bash
+npm install -g shadow-cljs
+```
+
+4. Build the frontend:
+```bash
+shadow-cljs watch app  # For development
+# or
+shadow-cljs release app  # For production
+```
+
+## API Endpoints
+
+- `GET /api/posts/` - Get all blog posts
+- `POST /api/posts/` - Create a new blog post
+- `GET /api/posts/{id}` - Get a specific blog post
+- `PUT /api/posts/{id}` - Update a blog post
+- `DELETE /api/posts/{id}` - Delete a blog post
+
+## Features
+
+- Full CRUD operations for blog posts
+- Property-based testing with Hypothesis
+- Responsive UI with ClojureScript and UIx
+- SQLite database for persistence
+- RESTful API design
+
+## Testing
+
+The backend includes both traditional unit tests and property-based tests using Hypothesis. Property-based tests automatically generate test cases to validate that the system behaves correctly under various inputs.
+
+To run the tests:
+```bash
+python test_blog.py
+```
+
+## Development
+
+The application follows a clean separation between frontend and backend. The frontend communicates with the backend via HTTP requests to the API endpoints.
+
+For development, run the backend server and use shadow-cljs in watch mode to automatically rebuild the frontend when changes are made.

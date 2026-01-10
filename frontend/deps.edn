@@ -1,0 +1,13 @@
+{:deps {org.clojure/clojurescript {:mvn/version "1.11.60"}
+        cljs-http/cljs-http {:mvn/version "0.1.46"}}
+ :mvn/repos {"central" {:url "https://repo1.maven.org/maven2/"}
+             "clojars" {:url "https://repo.clojars.org/"}}
+ :paths ["src" "target"]
+ :aliases
+ {:dev {:main blog.core/init}
+  :build
+  {:ns-default blog.core
+   :output-dir "public/js"
+   :bundle-cmd "npx shadow-cljs release app"
+   :modules {:main {:entries [blog.core]}}}
+  :shadow-cljs {:main-opts ["-m" "shadow.cljs.devtools.cli"]}}}
