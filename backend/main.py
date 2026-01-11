@@ -24,6 +24,10 @@ from posts.endpoints import (
 from comments.endpoints import (
     list_comments, get_comment, create_comment, update_comment, delete_comment
 )
+from users.endpoints import (
+    list_users, get_user, create_user_endpoint, update_user_endpoint, delete_user_endpoint,
+    login, refresh_token, logout
+)
 from schema import schema_generator
 from shared.context import db_path_var
 
@@ -72,7 +76,15 @@ decorated_endpoints = [
     get_comment,
     create_comment,
     update_comment,
-    delete_comment
+    delete_comment,
+    list_users,
+    get_user,
+    create_user_endpoint,
+    update_user_endpoint,
+    delete_user_endpoint,
+    login,
+    refresh_token,
+    logout
 ]
 
 routes = []

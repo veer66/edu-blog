@@ -6,6 +6,7 @@ import inspect
 import functools
 from posts.dto import PostCreate, PostUpdate, Post, PostListResponse, PostResponse
 from comments.dto import CommentCreate, CommentUpdate, Comment, CommentListResponse, CommentResponse
+from users.dto import UserCreate, UserUpdate, User, Token, LoginRequest, RefreshTokenRequest, LogoutRequest
 
 # Define ValidationError for our custom validation
 class ValidationError(Exception):
@@ -159,6 +160,15 @@ COMPONENTS = {
         "CommentCreate": typed_dict_to_json_schema(CommentCreate),
         "CommentUpdate": typed_dict_to_json_schema(CommentUpdate),
         "Comment": typed_dict_to_json_schema(Comment),
+
+        # Users schemas
+        "UserCreate": typed_dict_to_json_schema(UserCreate),
+        "UserUpdate": typed_dict_to_json_schema(UserUpdate),
+        "User": typed_dict_to_json_schema(User),
+        "Token": typed_dict_to_json_schema(Token),
+        "LoginRequest": typed_dict_to_json_schema(LoginRequest),
+        "RefreshTokenRequest": typed_dict_to_json_schema(RefreshTokenRequest),
+        "LogoutRequest": typed_dict_to_json_schema(LogoutRequest),
 
         # Common response schemas
         "DeleteResponse": {
