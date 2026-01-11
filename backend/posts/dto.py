@@ -2,21 +2,21 @@ from typing import TypedDict, Annotated, List
 
 class PostCreate(TypedDict):
     title: Annotated[str, {"min_length": 1}]
-    content: str
-    author: str | None
+    content: Annotated[str, {"min_length": 1}]
+    author: Annotated[str, {"min_length": 1}] | None
 
 
 class PostUpdate(TypedDict):
-    title: str
-    content: str
-    author: str | None
+    title: Annotated[str, {"min_length": 1}]
+    content: Annotated[str, {"min_length": 1}]
+    author: Annotated[str, {"min_length": 1}] | None
 
 
 class Post(TypedDict):
     id: int
     title: Annotated[str, {"min_length": 1}]
-    content: str
-    author: str
+    content: Annotated[str, {"min_length": 1}]
+    author: Annotated[str, {"min_length": 1}]
     created_at: str
     updated_at: str
 
@@ -30,8 +30,8 @@ class PostResponse(TypedDict):
 
 
 class DeleteResponse(TypedDict):
-    message: str
+    message: Annotated[str, {"min_length": 1}]
 
 
 class ErrorResponse(TypedDict):
-    error: str
+    error: Annotated[str, {"min_length": 1}]

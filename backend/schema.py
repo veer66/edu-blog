@@ -75,19 +75,49 @@ def typed_dict_to_json_schema(typed_dict_type):
             elif hasattr(field_type, '__origin__') and field_type.__origin__ is list:
                 # Handle List[T] - for simplicity, assuming List[Post] for now
                 field_schema = {"type": "array", "items": {}}
+            elif hasattr(field_type, '__origin__') and field_type.__origin__ is type(None):
+                # Handle Optional[T] where T is Annotated
+                field_schema = {"type": ["string", "null"]}  # For Optional[str]
             elif hasattr(field_type, '__args__') and len(field_type.__args__) > 0:
                 # Handle Optional[T] and similar
                 inner_type = field_type.__args__[0]
-                if inner_type == str:
+
+                # Check if inner_type is Annotated
+                inner_is_annotated = hasattr(inner_type, '__metadata__')
+                inner_base_type = inner_type
+                inner_metadata = ()
+
+                if inner_is_annotated:
+                    inner_base_type = inner_type.__origin__ if hasattr(inner_type, '__origin__') else inner_type.__args__[0]
+                    inner_metadata = getattr(inner_type, '__metadata__', ())
+
+                if inner_base_type == str:
                     field_schema = {"type": "string"}
-                    # Add specific constraints for certain field names
-                    if field_name == "title":
+                    # Check for constraints in metadata if it's an Annotated type
+                    if inner_is_annotated:
+                        for meta_item in inner_metadata:
+                            # Handle dictionary format metadata
+                            if isinstance(meta_item, dict):
+                                if "min_length" in meta_item:
+                                    field_schema.update({"minLength": meta_item["min_length"]})
+                                if "max_length" in meta_item:
+                                    field_schema.update({"maxLength": meta_item["max_length"]})
+                            # Handle string format metadata (fallback)
+                            elif isinstance(meta_item, str):
+                                if "min_length=" in meta_item:
+                                    min_len = int(meta_item.split("=")[1])
+                                    field_schema.update({"minLength": min_len})
+                                if "max_length=" in meta_item:
+                                    max_len = int(meta_item.split("=")[1])
+                                    field_schema.update({"maxLength": max_len})
+                    # Add specific constraints for certain field names (fallback for non-Annotated fields)
+                    elif field_name == "title":
                         field_schema.update({"minLength": 1, "maxLength": 255})
                     elif field_name == "content":
                         field_schema.update({"minLength": 1})
                     elif field_name == "author":
                         field_schema.update({"minLength": 1, "maxLength": 255})
-                elif inner_type == int:
+                elif inner_base_type == int:
                     field_schema = {"type": "integer"}
                 else:
                     field_schema = {"type": "object", "properties": {}}

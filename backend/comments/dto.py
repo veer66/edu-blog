@@ -1,21 +1,21 @@
-from typing import TypedDict, List
+from typing import TypedDict, Annotated, List
 
 class CommentCreate(TypedDict):
     post_id: int
-    content: str
-    author: str | None
+    content: Annotated[str, {"min_length": 1}]
+    author: Annotated[str, {"min_length": 1}] | None
 
 
 class CommentUpdate(TypedDict):
-    content: str
-    author: str | None
+    content: Annotated[str, {"min_length": 1}]
+    author: Annotated[str, {"min_length": 1}] | None
 
 
 class Comment(TypedDict):
     id: int
     post_id: int
-    content: str
-    author: str
+    content: Annotated[str, {"min_length": 1}]
+    author: Annotated[str, {"min_length": 1}]
     created_at: str
     updated_at: str
 
@@ -29,8 +29,8 @@ class CommentResponse(TypedDict):
 
 
 class DeleteResponse(TypedDict):
-    message: str
+    message: Annotated[str, {"min_length": 1}]
 
 
 class ErrorResponse(TypedDict):
-    error: str
+    error: Annotated[str, {"min_length": 1}]
