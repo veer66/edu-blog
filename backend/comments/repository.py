@@ -37,7 +37,7 @@ async def create_comment(comment_data: CommentCreate) -> Comment:
     db_path = db_path_var.get()
     post_id = comment_data.get('post_id')
     content = comment_data.get('content')
-    author = comment_data.get('author', 'Anonymous')
+    author = comment_data.get('author')
 
     async with aiosqlite.connect(db_path) as db:
         await db.execute(

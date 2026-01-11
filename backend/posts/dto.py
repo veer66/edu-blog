@@ -3,13 +3,13 @@ from typing import TypedDict, Annotated
 class PostCreate(TypedDict):
     title: Annotated[str, {"min_length": 1}]
     content: Annotated[str, {"min_length": 1}]
-    author: Annotated[str, {"min_length": 1}] | None
+    author: Annotated[str, {"min_length": 1}]
 
 
 class PostUpdate(TypedDict):
     title: Annotated[str, {"min_length": 1}]
     content: Annotated[str, {"min_length": 1}]
-    author: Annotated[str, {"min_length": 1}] | None
+    author: Annotated[str, {"min_length": 1}]
 
 
 class Post(TypedDict):

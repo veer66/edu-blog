@@ -3,12 +3,12 @@ from typing import TypedDict, Annotated
 class CommentCreate(TypedDict):
     post_id: int
     content: Annotated[str, {"min_length": 1}]
-    author: Annotated[str, {"min_length": 1}] | None
+    author: Annotated[str, {"min_length": 1}]
 
 
 class CommentUpdate(TypedDict):
     content: Annotated[str, {"min_length": 1}]
-    author: Annotated[str, {"min_length": 1}] | None
+    author: Annotated[str, {"min_length": 1}]
 
 
 class Comment(TypedDict):

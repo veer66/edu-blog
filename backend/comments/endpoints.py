@@ -49,7 +49,7 @@ async def create_comment(post_id: int, comment_data: CommentCreate) -> Comment:
     comment_data_with_post_id = {
         'post_id': post_id,
         'content': comment_data['content'],
-        'author': comment_data.get('author', 'Anonymous')
+        'author': comment_data['author']
     }
 
     return await create_comment_repo(comment_data_with_post_id)
