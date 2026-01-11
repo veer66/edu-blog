@@ -419,6 +419,13 @@ def typed_dict_to_json_schema(typed_dict_type):
         # Handle basic types
         if field_type == str:
             field_schema = {"type": "string"}
+            # Add specific constraints for certain field names
+            if field_name == "title":
+                field_schema.update({"minLength": 1, "maxLength": 255})
+            elif field_name == "content":
+                field_schema.update({"minLength": 1})
+            elif field_name == "author":
+                field_schema.update({"minLength": 1, "maxLength": 255})
         elif field_type == int:
             field_schema = {"type": "integer"}
         elif field_type == float:
@@ -433,6 +440,13 @@ def typed_dict_to_json_schema(typed_dict_type):
             inner_type = field_type.__args__[0]
             if inner_type == str:
                 field_schema = {"type": "string"}
+                # Add specific constraints for certain field names
+                if field_name == "title":
+                    field_schema.update({"minLength": 1, "maxLength": 255})
+                elif field_name == "content":
+                    field_schema.update({"minLength": 1})
+                elif field_name == "author":
+                    field_schema.update({"minLength": 1, "maxLength": 255})
             elif inner_type == int:
                 field_schema = {"type": "integer"}
             else:
@@ -444,9 +458,9 @@ def typed_dict_to_json_schema(typed_dict_type):
                     "type": "object",
                     "properties": {
                         "id": {"type": "integer", "description": "Unique identifier for the post"},
-                        "title": {"type": "string", "description": "Title of the post"},
-                        "content": {"type": "string", "description": "Content of the post"},
-                        "author": {"type": "string", "description": "Author of the post"},
+                        "title": {"type": "string", "description": "Title of the post", "minLength": 1, "maxLength": 255},
+                        "content": {"type": "string", "description": "Content of the post", "minLength": 1},
+                        "author": {"type": "string", "description": "Author of the post", "minLength": 1, "maxLength": 255},
                         "created_at": {"type": "string", "format": "date-time", "description": "Creation timestamp"},
                         "updated_at": {"type": "string", "format": "date-time", "description": "Last update timestamp"}
                     },
@@ -458,11 +472,18 @@ def typed_dict_to_json_schema(typed_dict_type):
         properties[field_name] = field_schema
         required.append(field_name)
 
-    return {
+    # Add additionalProperties constraint for PostCreate and PostUpdate
+    result = {
         "type": "object",
         "properties": properties,
         "required": required
     }
+
+    # Add additionalProperties: false for PostCreate and PostUpdate to match original schemas
+    if typed_dict_type in [PostCreate, PostUpdate]:
+        result["additionalProperties"] = False
+
+    return result
 
 COMPONENTS = {
     "schemas": {
@@ -473,9 +494,6 @@ COMPONENTS = {
         "PostResponse": typed_dict_to_json_schema(PostResponse),
         "DeleteResponse": typed_dict_to_json_schema(DeleteResponse),
         "ErrorResponse": typed_dict_to_json_schema(ErrorResponse),
-        # Keep the original schemas for compatibility
-        "NewPost": POST_SCHEMA,
-        "UpdatePost": POST_UPDATE_SCHEMA,
         "Error": {
             "type": "object",
             "properties": {
