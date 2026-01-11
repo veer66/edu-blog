@@ -4,6 +4,16 @@ An educational blog platform built with:
 - Backend: Python + Starlette + SQLite + Hypothesis
 - Frontend: ClojureScript + Bulma CSS
 
+This project serves as a learning exercise to explore several architectural concepts:
+
+1. **Vertical Slice Architecture**: Organizing code by feature rather than by technical layer, grouping related functionality together (DTOs, repositories, endpoints) in feature-specific modules.
+
+2. **Native Python Features**: Using built-in Python features like TypedDict and ContextVar instead of external libraries like Pydantic BaseModel and dependency injection frameworks.
+
+3. **Native SQL and Migration Tool**: Using raw SQL with Sqitch for database migrations instead of an ORM, allowing for more direct control over database operations.
+
+4. **Generative Testing**: Property-based testing using Hypothesis and API testing with Schemathesis based on OpenAPI schema to validate API behavior and catch edge cases.
+
 ## Architecture
 
 ### Backend
