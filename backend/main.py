@@ -476,18 +476,6 @@ COMPONENTS = {
         # Keep the original schemas for compatibility
         "NewPost": POST_SCHEMA,
         "UpdatePost": POST_UPDATE_SCHEMA,
-        "OldPost": {
-            "type": "object",
-            "properties": {
-                "id": {"type": "integer", "description": "Unique identifier for the post"},
-                "title": {"type": "string", "description": "Title of the post"},
-                "content": {"type": "string", "description": "Content of the post"},
-                "author": {"type": "string", "description": "Author of the post"},
-                "created_at": {"type": "string", "format": "date-time", "description": "Creation timestamp"},
-                "updated_at": {"type": "string", "format": "date-time", "description": "Last update timestamp"}
-            },
-            "required": ["id", "title", "content", "author", "created_at", "updated_at"]
-        },
         "Error": {
             "type": "object",
             "properties": {
