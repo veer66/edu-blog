@@ -254,22 +254,6 @@ def generate_openapi_from_schemas():
     }
 
 
-# Database setup
-async def init_db():
-    async with aiosqlite.connect('blog.db') as db:
-        await db.execute('''
-            CREATE TABLE IF NOT EXISTS posts (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                title TEXT NOT NULL,
-                content TEXT NOT NULL,
-                author TEXT NOT NULL,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-        ''')
-        await db.commit()
-
-
 # API Routes
 async def list_posts(request):
     async with aiosqlite.connect('blog.db') as db:
@@ -471,10 +455,6 @@ middleware = [
 ]
 
 app = Starlette(routes=routes, middleware=middleware)
-
-@app.on_event('startup')
-async def startup():
-    await init_db()
 
 
 if __name__ == '__main__':
