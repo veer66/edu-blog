@@ -6,7 +6,7 @@
             [goog.object :as obj]
             [clojure.string :as str]))
 
-(defonce app-state (atom {:posts [] :current-post nil :loading false}))
+(defonce app-state (atom {:posts [] :current-post nil :loading false :comments {} :current-comment nil}))
 
 (defn api-call [method url & [data]]
   (let [config (cond-> {:method method :url (str "http://localhost:8000" url)}
@@ -56,6 +56,44 @@
         (fetch-posts)
         (println "Error deleting post:" (get-in response [:body]))))))
 
+(defn fetch-comments [post-id]
+  (go
+    (let [response (<! (api-call :get (str "/api/posts/" post-id "/comments")))
+          success (get-in response [:success])
+          body (get-in response [:body])]
+      (if success
+        (swap! app-state update-in [:comments post-id] (constantly body))
+        (println "Error fetching comments:" (get-in response [:body]))))))
+
+(defn create-comment [post-id comment-data]
+  (go
+    (let [response (<! (api-call :post (str "/api/posts/" post-id "/comments") comment-data))
+          success (get-in response [:success])
+          body (get-in response [:body])]
+      (if success
+        (do (fetch-comments post-id)
+            (swap! app-state assoc :current-comment nil))
+        (println "Error creating comment:" (get-in response [:body]))))))
+
+(defn update-comment [comment-id comment-data]
+  (go
+    (let [response (<! (api-call :put (str "/api/comments/" comment-id) comment-data))
+          success (get-in response [:success])
+          body (get-in response [:body])]
+      (if success
+        (do (fetch-comments (:post_id (first (filter #(= (:id %) comment-id) (get-in @app-state [:comments (:post_id comment-data)])))))
+            (swap! app-state assoc :current-comment nil))
+        (println "Error updating comment:" (get-in response [:body]))))))
+
+(defn delete-comment [comment-id post-id]
+  (go
+    (let [response (<! (api-call :delete (str "/api/comments/" comment-id)))
+          success (get-in response [:success])
+          body (get-in response [:body])]
+      (if success
+        (fetch-comments post-id)
+        (println "Error deleting comment:" (get-in response [:body]))))))
+
 (defn create-element [tag attrs & children]
   (let [el (.createElement js/document tag)]
     (doseq [[k v] attrs]
@@ -69,6 +107,86 @@
         (.appendChild el (.createTextNode js/document child))
         (.appendChild el child)))
     el))
+
+(defn render-comments [post-id]
+  (let [comments (get-in @app-state [:comments post-id] [])
+        container (create-element "div" {:class "comments-section mt-4"})]
+    (if (empty? comments)
+      (.appendChild container (create-element "p" {:class "has-text-grey is-size-7"} "No comments yet. Be the first to comment!"))
+      (doseq [comment comments]
+        (let [comment-card (create-element "div" {:class "box ml-4"})
+              comment-header (create-element "div" {:class "comment-header"})
+              comment-author (create-element "strong" nil (:author comment))
+              comment-date (create-element "span" {:class "is-size-7 has-text-grey ml-2"}
+                                         (str "(" (subs (:created_at comment) 0 10) ")"))
+              comment-content (create-element "p" {:class "mt-2"} (:content comment))
+              comment-actions (create-element "div" {:class "comment-actions mt-2"})
+              delete-btn (create-element "button"
+                                       {:class "button is-small is-danger is-outlined"
+                                        :onclick #(do (delete-comment (:id comment) post-id))}
+                                       "Delete")]
+          (.appendChild comment-header comment-author)
+          (.appendChild comment-header comment-date)
+          (.appendChild comment-card comment-header)
+          (.appendChild comment-card comment-content)
+          (.appendChild comment-actions delete-btn)
+          (.appendChild comment-card comment-actions)
+          (.appendChild container comment-card))))
+
+    ; Add comment form
+    (let [form-container (create-element "div" {:class "comment-form mt-3"})
+          form (create-element "form" {})
+          content-state (atom "")
+          author-state (atom "Anonymous")
+
+          field-content (create-element "div" {:class "field"})
+          label-content (create-element "label" {:class "label is-small"} "Add Comment:")
+          control-content (create-element "div" {:class "control"})
+          content-textarea (create-element "textarea"
+                                         {:placeholder "Write your comment here..."
+                                          :value @content-state
+                                          :onchange #(reset! content-state (.. % -target -value))
+                                          :class "textarea is-small"})
+
+          field-author (create-element "div" {:class "field"})
+          label-author (create-element "label" {:class "label is-small"} "Your Name:")
+          control-author (create-element "div" {:class "control"})
+          author-input (create-element "input"
+                                     {:type "text"
+                                      :placeholder "Your name (optional)"
+                                      :value @author-state
+                                      :onchange #(reset! author-state (.. % -target -value))
+                                      :class "input is-small"})
+
+          submit-btn (create-element "button"
+                                   {:type "button"
+                                    :class "button is-small is-primary mt-2"
+                                    :onclick #(let [content-val (or (not-empty @content-state) "")
+                                                   author-val (or (not-empty @author-state) "Anonymous")]
+                                               (if (seq content-val)
+                                                 (do (create-comment post-id {:content content-val :author author-val})
+                                                     (reset! content-state "")
+                                                     (reset! author-state "Anonymous"))
+                                                 (js/alert "Comment content cannot be empty!")))}
+                                   "Add Comment")]
+
+      (set! (.-onchange content-textarea) #(reset! content-state (.. % -target -value)))
+      (set! (.-onchange author-input) #(reset! author-state (.. % -target -value)))
+
+      (.appendChild control-content content-textarea)
+      (.appendChild field-content label-content)
+      (.appendChild field-content control-content)
+      (.appendChild form field-content)
+
+      (.appendChild control-author author-input)
+      (.appendChild field-author label-author)
+      (.appendChild field-author control-author)
+      (.appendChild form field-author)
+
+      (.appendChild form submit-btn)
+      (.appendChild form-container form)
+      (.appendChild container form-container)
+      container)))
 
 (defn render-posts-list []
   (let [posts (:posts @app-state)
@@ -98,7 +216,8 @@
               delete-btn (create-element "a"
                                        {:class "card-footer-item has-text-danger"
                                         :onclick #(do (delete-post (:id post)))}
-                                       "Delete")]
+                                       "Delete")
+              comments-section (render-comments (:id post))]
           (.appendChild media-content title-p)
           (.appendChild media-content subtitle-p)
           (.appendChild media media-content)
@@ -109,7 +228,10 @@
           (.appendChild footer edit-btn)
           (.appendChild footer delete-btn)
           (.appendChild post-card footer)
-          (.appendChild container post-card))))
+          (.appendChild post-card comments-section)
+          (.appendChild container post-card)
+          ; Load comments for this post
+          (fetch-comments (:id post)))))
     container))
 
 (defn render-post-form [current-post]
