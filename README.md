@@ -4,6 +4,8 @@ An educational blog platform built with:
 - Backend: Python + Starlette + SQLite + Hypothesis
 - Frontend: ClojureScript + Bulma CSS
 
+## Objective
+
 This project serves as a learning exercise to explore several architectural concepts:
 
 1. **Vertical Slice Architecture**: Organizing code by feature rather than by technical layer, grouping related functionality together (DTOs, repositories, endpoints) in feature-specific modules.
@@ -14,7 +16,7 @@ This project serves as a learning exercise to explore several architectural conc
 
 4. **Generative Testing**: Property-based testing using Hypothesis and API testing with Schemathesis based on OpenAPI schema to validate API behavior and catch edge cases.
 
-## Architecture
+## Technology Stack
 
 ### Backend
 - `main.py`: Main application with API endpoints
@@ -25,6 +27,11 @@ This project serves as a learning exercise to explore several architectural conc
 - `src/blog/core.cljs`: Main ClojureScript application using UIx
 - `public/index.html`: Main HTML entry point
 - `public/style.css`: Styling for the blog
+
+## Notes
+
+- **ClojureScript Choice**: This project uses ClojureScript for the frontend because I'm familiar with it, although CLJS+Python is not a common pairing.
+- **AI Generation**: This project was generated using Qwen-code, an AI-powered coding assistant.
 
 ## Setup Instructions
 
