@@ -25,7 +25,7 @@ from comments.endpoints import (
     list_comments, get_comment, create_comment, update_comment, delete_comment
 )
 from schema import schema_generator
-from posts.schema import Post, PostCreate, PostUpdate, PostListResponse, PostResponse, DeleteResponse, ErrorResponse
+from posts.dto import Post, PostCreate, PostUpdate, PostListResponse, PostResponse, DeleteResponse, ErrorResponse
 
 # Import the endpoint decorator from the shared decorators module
 from shared.decorators.endpoint_decorator import endpoint

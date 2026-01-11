@@ -4,8 +4,8 @@ import json
 from jsonschema import validate
 import inspect
 import functools
-from posts.schema import PostCreate, PostUpdate, Post, PostListResponse, PostResponse
-from comments.schema import CommentCreate, CommentUpdate, Comment, CommentListResponse, CommentResponse
+from posts.dto import PostCreate, PostUpdate, Post, PostListResponse, PostResponse
+from comments.dto import CommentCreate, CommentUpdate, Comment, CommentListResponse, CommentResponse
 
 # Define ValidationError for our custom validation
 class ValidationError(Exception):

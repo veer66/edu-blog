@@ -5,7 +5,7 @@ import json
 from jsonschema import validate, ValidationError
 from typing import get_type_hints
 from shared.decorators.endpoint_decorator import endpoint
-from comments.schema import CommentCreate, CommentUpdate, Comment, CommentListResponse, CommentResponse, DeleteResponse, ErrorResponse
+from comments.dto import CommentCreate, CommentUpdate, Comment, CommentListResponse, CommentResponse, DeleteResponse, ErrorResponse
 
 
 # Helper function to get a comment by ID

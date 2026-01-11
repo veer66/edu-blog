@@ -5,7 +5,7 @@ import json
 from jsonschema import validate, ValidationError
 from typing import get_type_hints
 from shared.decorators.endpoint_decorator import endpoint
-from posts.schema import PostCreate, PostUpdate, Post, PostListResponse, PostResponse, DeleteResponse, ErrorResponse
+from posts.dto import PostCreate, PostUpdate, Post, PostListResponse, PostResponse, DeleteResponse, ErrorResponse
 
 
 # Helper function to get a post by ID
