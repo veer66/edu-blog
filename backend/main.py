@@ -15,7 +15,7 @@ import json
 from jsonschema import validate
 import inspect
 import functools
-
+from contextvars import ContextVar
 
 # Import endpoints from modules
 from posts.endpoints import (
@@ -25,173 +25,10 @@ from comments.endpoints import (
     list_comments, get_comment, create_comment, update_comment, delete_comment
 )
 from schema import schema_generator
-from posts.dto import Post, PostCreate, PostUpdate, PostListResponse, PostResponse, DeleteResponse, ErrorResponse
+from shared.context import db_path_var
 
-# Import the endpoint decorator from the shared decorators module
-from shared.decorators.endpoint_decorator import endpoint
-
-
-@endpoint("GET", "/api/posts/")
-async def list_posts() -> list[Post]:
-    """
-    Retrieve a list of all blog posts
-    """
-    async with aiosqlite.connect('blog.db') as db:
-        async with db.execute('SELECT * FROM posts ORDER BY created_at DESC') as cursor:
-            rows = await cursor.fetchall()
-
-        posts = []
-        for row in rows:
-            posts.append({
-                'id': row[0],
-                'title': row[1],
-                'content': row[2],
-                'author': row[3],
-                'created_at': row[4],
-                'updated_at': row[5]
-            })
-
-        return posts
-
-
-async def get_post_by_id(post_id: int) -> Post | None:
-    """
-    Helper function to retrieve a single blog post by ID
-    """
-    async with aiosqlite.connect('blog.db') as db:
-        async with db.execute('SELECT * FROM posts WHERE id = ?', (post_id,)) as cursor:
-            row = await cursor.fetchone()
-
-        if row is None:
-            return None
-
-        post = {
-            'id': row[0],
-            'title': row[1],
-            'content': row[2],
-            'author': row[3],
-            'created_at': row[4],
-            'updated_at': row[5]
-        }
-
-        return post
-
-
-@endpoint("GET", "/api/posts/{post_id:int}")
-async def get_post(post_id: int) -> Post:
-    """
-    Retrieve a single blog post by ID
-    """
-    try:
-        post = await get_post_by_id(post_id)
-        if post is None:
-            raise ValueError("Post not found")
-        return post
-    except aiosqlite.Error as e:
-        raise Exception(f"Database error retrieving post: {str(e)}")
-    except Exception as e:
-        raise Exception(f"Error retrieving post: {str(e)}")
-
-
-@endpoint("POST", "/api/posts/")
-async def create_post(post_data: PostCreate) -> Post:
-    """
-    Create a new blog post
-    """
-    try:
-        title = post_data.get('title')
-        content = post_data.get('content')
-        author = post_data.get('author', 'Anonymous')
-
-        async with aiosqlite.connect('blog.db') as db:
-            await db.execute(
-                'INSERT INTO posts (title, content, author) VALUES (?, ?, ?)',
-                (title, content, author)
-            )
-            await db.commit()
-
-            # Get the ID of the newly inserted post
-            async with db.execute('SELECT last_insert_rowid()') as cursor:
-                post_id = (await cursor.fetchone())[0]
-
-            # Return the created post
-            async with db.execute('SELECT * FROM posts WHERE id = ?', (post_id,)) as cursor:
-                row = await cursor.fetchone()
-
-            if row is None:
-                raise Exception("Created post could not be retrieved")
-
-            created_post = {
-                'id': row[0],
-                'title': row[1],
-                'content': row[2],
-                'author': row[3],
-                'created_at': row[4],
-                'updated_at': row[5]
-            }
-
-            return created_post
-    except aiosqlite.Error as e:
-        raise Exception(f"Database error creating post: {str(e)}")
-    except Exception as e:
-        raise Exception(f"Error creating post: {str(e)}")
-
-
-@endpoint("PUT", "/api/posts/{post_id:int}")
-async def update_post(post_id: int, post_data: PostUpdate) -> Post:
-    """
-    Update an existing blog post by ID
-    """
-    try:
-        # Check if post exists first
-        existing_post = await get_post_by_id(post_id)
-        if existing_post is None:
-            raise ValueError("Post not found")
-
-        title = post_data.get('title')
-        content = post_data.get('content')
-        author = post_data.get('author')
-
-        async with aiosqlite.connect('blog.db') as db:
-            await db.execute(
-                '''UPDATE posts SET title = ?, content = ?, author = ?, updated_at = CURRENT_TIMESTAMP
-                   WHERE id = ?''',
-                (title, content, author, post_id)
-            )
-            await db.commit()
-
-            # Return the updated post
-            updated_post = await get_post_by_id(post_id)
-            if updated_post is None:
-                raise Exception("Updated post could not be retrieved")
-            return updated_post
-    except aiosqlite.Error as e:
-        raise Exception(f"Database error updating post: {str(e)}")
-    except Exception as e:
-        raise Exception(f"Error updating post: {str(e)}")
-
-
-@endpoint("DELETE", "/api/posts/{post_id:int}")
-async def delete_post(post_id: int) -> DeleteResponse:
-    """
-    Delete a blog post by ID
-    """
-    try:
-        # Check if post exists first
-        existing_post = await get_post_by_id(post_id)
-        if existing_post is None:
-            raise ValueError("Post not found")
-
-        async with aiosqlite.connect('blog.db') as db:
-            await db.execute('DELETE FROM posts WHERE id = ?', (post_id,))
-            await db.commit()
-
-        return {'message': 'Post deleted successfully'}
-    except aiosqlite.Error as e:
-        raise Exception(f"Database error deleting post: {str(e)}")
-    except Exception as e:
-        raise Exception(f"Error deleting post: {str(e)}")
-
+# Set the default database path in the context variable
+db_path_var.set("blog.db")
 
 # OpenAPI endpoint
 async def openapi_json(request):
