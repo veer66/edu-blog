@@ -6,7 +6,7 @@
             [goog.object :as obj]
             [clojure.string :as str]))
 
-(defonce app-state (atom {:posts [] :current-post nil :loading false :comments {} :current-comment nil}))
+(defonce app-state (atom {:posts [] :current-post nil :loading false :comments {} :current-comment nil :posts-showing-comments {}}))
 
 (defn api-call [method url & [data]]
   (let [config (cond-> {:method method :url (str "http://localhost:8000" url)}
@@ -81,7 +81,7 @@
           success (get-in response [:success])
           body (get-in response [:body])]
       (if success
-        (do (fetch-comments (:post_id (first (filter #(= (:id %) comment-id) (get-in @app-state [:comments (:post_id comment-data)])))))
+        (do (fetch-comments (:post_id comment-data))
             (swap! app-state assoc :current-comment nil))
         (println "Error updating comment:" (get-in response [:body]))))))
 
@@ -217,7 +217,20 @@
                                        {:class "card-footer-item has-text-danger"
                                         :onclick #(do (delete-post (:id post)))}
                                        "Delete")
-              comments-section (render-comments (:id post))]
+              show-comments-btn (create-element "a"
+                                              {:class "card-footer-item"
+                                               :onclick #(do (swap! app-state assoc-in [:posts-showing-comments (:id post)] true)
+                                                            (fetch-comments (:id post))
+                                                            (render-app))}
+                                              "Show Comments")
+              hide-comments-btn (create-element "a"
+                                              {:class "card-footer-item"
+                                               :style (when-not (get-in @app-state [:posts-showing-comments (:id post)]) {:display "none"})
+                                               :onclick #(do (swap! app-state assoc-in [:posts-showing-comments (:id post)] false)
+                                                            (render-app))}
+                                              "Hide Comments")
+              comments-section (when (get-in @app-state [:posts-showing-comments (:id post)])
+                               (render-comments (:id post)))]
           (.appendChild media-content title-p)
           (.appendChild media-content subtitle-p)
           (.appendChild media media-content)
@@ -227,11 +240,12 @@
           (.appendChild post-card card-content)
           (.appendChild footer edit-btn)
           (.appendChild footer delete-btn)
+          (.appendChild footer show-comments-btn)
+          (.appendChild footer hide-comments-btn)
           (.appendChild post-card footer)
-          (.appendChild post-card comments-section)
-          (.appendChild container post-card)
-          ; Load comments for this post
-          (fetch-comments (:id post)))))
+          (when comments-section
+            (.appendChild post-card comments-section))
+          (.appendChild container post-card))))
     container))
 
 (defn render-post-form [current-post]
