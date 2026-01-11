@@ -113,20 +113,54 @@ def endpoint(method: str, path: str):
 
                     value = data[field_name]
 
+                    # Check if this is an Annotated type to extract constraints
+                    is_annotated = hasattr(field_type, '__metadata__')
+                    base_type = field_type
+                    metadata = ()
+
+                    if is_annotated:
+                        base_type = field_type.__origin__ if hasattr(field_type, '__origin__') else field_type.__args__[0]
+                        metadata = getattr(field_type, '__metadata__', ())
+
                     # Validate based on type annotation
-                    if field_type == str:
+                    if base_type == str or field_type == str:
                         if not isinstance(value, str):
                             raise ValidationError(f"Field {field_name} must be a string, got {type(value).__name__}")
-                        # Check for required string fields that cannot be empty
+
+                        # Check for constraints in metadata if it's an Annotated type
+                        if is_annotated:
+                            for meta_item in metadata:
+                                # Handle dictionary format metadata
+                                if isinstance(meta_item, dict):
+                                    if "min_length" in meta_item:
+                                        min_len = meta_item["min_length"]
+                                        if len(value.strip()) < min_len:
+                                            raise ValidationError(f"Field {field_name} must have at least {min_len} character(s) after trimming whitespace")
+                                    if "max_length" in meta_item:
+                                        max_len = meta_item["max_length"]
+                                        if len(value) > max_len:
+                                            raise ValidationError(f"Field {field_name} must not exceed {max_len} character(s)")
+                                # Handle string format metadata (fallback)
+                                elif isinstance(meta_item, str):
+                                    if "min_length=" in str(meta_item):
+                                        min_len = int(str(meta_item).split("=")[1])
+                                        if len(value.strip()) < min_len:
+                                            raise ValidationError(f"Field {field_name} must have at least {min_len} character(s) after trimming whitespace")
+                                    if "max_length=" in str(meta_item):
+                                        max_len = int(str(meta_item).split("=")[1])
+                                        if len(value) > max_len:
+                                            raise ValidationError(f"Field {field_name} must not exceed {max_len} character(s)")
+
+                        # Also check for required string fields that cannot be empty (fallback for non-Annotated fields)
                         if field_name in ['title', 'content', 'author'] and not value.strip():
                             raise ValidationError(f"Field {field_name} cannot be empty")
-                    elif field_type == int:
+                    elif base_type == int or field_type == int:
                         if not isinstance(value, int):
                             raise ValidationError(f"Field {field_name} must be an integer, got {type(value).__name__}")
-                    elif field_type == float:
+                    elif base_type == float or field_type == float:
                         if not isinstance(value, (int, float)):  # floats can come as ints from JSON
                             raise ValidationError(f"Field {field_name} must be a number, got {type(value).__name__}")
-                    elif field_type == bool:
+                    elif base_type == bool or field_type == bool:
                         if not isinstance(value, bool):
                             raise ValidationError(f"Field {field_name} must be a boolean, got {type(value).__name__}")
                     elif hasattr(field_type, '__origin__') and field_type.__origin__ is list:
@@ -145,15 +179,51 @@ def endpoint(method: str, path: str):
                     elif hasattr(field_type, '__args__') and len(field_type.__args__) > 0:
                         # Handle Optional[T] and similar
                         inner_type = field_type.__args__[0]
-                        if inner_type == str and not isinstance(value, str):
+
+                        # Check if inner_type is Annotated
+                        inner_is_annotated = hasattr(inner_type, '__metadata__')
+                        inner_base_type = inner_type
+                        inner_metadata = ()
+
+                        if inner_is_annotated:
+                            inner_base_type = inner_type.__origin__ if hasattr(inner_type, '__origin__') else inner_type.__args__[0]
+                            inner_metadata = getattr(inner_type, '__metadata__', ())
+
+                        if inner_base_type == str and not isinstance(value, str):
                             raise ValidationError(f"Field {field_name} must be a string, got {type(value).__name__}")
-                        elif inner_type == str and field_name in ['title', 'content', 'author'] and not value.strip():
-                            raise ValidationError(f"Field {field_name} cannot be empty")
-                        elif inner_type == int and not isinstance(value, int):
+                        elif inner_base_type == str:
+                            # Check for constraints in metadata if it's an Annotated type
+                            if inner_is_annotated:
+                                for meta_item in inner_metadata:
+                                    # Handle dictionary format metadata
+                                    if isinstance(meta_item, dict):
+                                        if "min_length" in meta_item:
+                                            min_len = meta_item["min_length"]
+                                            if len(value.strip()) < min_len:
+                                                raise ValidationError(f"Field {field_name} must have at least {min_len} character(s) after trimming whitespace")
+                                        if "max_length" in meta_item:
+                                            max_len = meta_item["max_length"]
+                                            if len(value) > max_len:
+                                                raise ValidationError(f"Field {field_name} must not exceed {max_len} character(s)")
+                                    # Handle string format metadata (fallback)
+                                    elif isinstance(meta_item, str):
+                                        if "min_length=" in str(meta_item):
+                                            min_len = int(str(meta_item).split("=")[1])
+                                            if len(value.strip()) < min_len:
+                                                raise ValidationError(f"Field {field_name} must have at least {min_len} character(s) after trimming whitespace")
+                                        if "max_length=" in str(meta_item):
+                                            max_len = int(str(meta_item).split("=")[1])
+                                            if len(value) > max_len:
+                                                raise ValidationError(f"Field {field_name} must not exceed {max_len} character(s)")
+
+                            # Also check for required string fields that cannot be empty (fallback for non-Annotated fields)
+                            if field_name in ['title', 'content', 'author'] and not value.strip():
+                                raise ValidationError(f"Field {field_name} cannot be empty")
+                        elif inner_base_type == int and not isinstance(value, int):
                             raise ValidationError(f"Field {field_name} must be an integer, got {type(value).__name__}")
-                        elif inner_type == float and not isinstance(value, (int, float)):
+                        elif inner_base_type == float and not isinstance(value, (int, float)):
                             raise ValidationError(f"Field {field_name} must be a number, got {type(value).__name__}")
-                        elif inner_type == bool and not isinstance(value, bool):
+                        elif inner_base_type == bool and not isinstance(value, bool):
                             raise ValidationError(f"Field {field_name} must be a boolean, got {type(value).__name__}")
                         elif hasattr(inner_type, '__annotations__'):  # Nested TypedDict
                             inner_validator = create_typeddict_validator(inner_type)

@@ -24,181 +24,25 @@ from posts.endpoints import (
 from comments.endpoints import (
     list_comments, get_comment, create_comment, update_comment, delete_comment
 )
-from schema import schema_generator
+from schema import schema_generator, Post, PostCreate, PostUpdate
 
 # Import the endpoint decorator from the shared decorators module
 from shared.decorators.endpoint_decorator import endpoint
 
-
-# TypedDict definitions for API endpoints
-class PostCreate(TypedDict):
-    title: str
-    content: str
-    author: str | None
-
-
-class PostUpdate(TypedDict):
-    title: str
-    content: str
-    author: str | None
-
-
-class Post(TypedDict):
-    id: int
-    title: str
-    content: str
-    author: str
-    created_at: str
-    updated_at: str
-
+# Define response TypedDict classes that are used in main.py but not in schema.py
+from typing import TypedDict
 
 class PostListResponse(TypedDict):
     posts: list[Post]
 
-
 class PostResponse(TypedDict):
     post: Post
-
 
 class DeleteResponse(TypedDict):
     message: str
 
-
 class ErrorResponse(TypedDict):
     error: str
-
-
-# JSON Schemas (for validation)
-POST_SCHEMA = {
-    "type": "object",
-    "properties": {
-        "title": {"type": "string", "minLength": 1, "maxLength": 255},
-        "content": {"type": "string", "minLength": 1},
-        "author": {"type": "string", "minLength": 1, "maxLength": 255}
-    },
-    "required": ["title", "content"],
-    "additionalProperties": False
-}
-
-POST_UPDATE_SCHEMA = {
-    "type": "object",
-    "properties": {
-        "title": {"type": "string", "minLength": 1, "maxLength": 255},
-        "content": {"type": "string", "minLength": 1},
-        "author": {"type": "string", "minLength": 1, "maxLength": 255}
-    },
-    "required": ["title", "content"],
-    "additionalProperties": False
-}
-
-# Define schema components
-def typed_dict_to_json_schema(typed_dict_type):
-    """Convert a TypedDict to a JSON schema"""
-    if not hasattr(typed_dict_type, '__annotations__'):
-        return {}
-
-    properties = {}
-    required = []
-
-    for field_name, field_type in typed_dict_type.__annotations__.items():
-        # Handle basic types
-        if field_type == str:
-            field_schema = {"type": "string"}
-            # Add specific constraints for certain field names
-            if field_name == "title":
-                field_schema.update({"minLength": 1, "maxLength": 255})
-            elif field_name == "content":
-                field_schema.update({"minLength": 1})
-            elif field_name == "author":
-                field_schema.update({"minLength": 1, "maxLength": 255})
-        elif field_type == int:
-            field_schema = {"type": "integer"}
-        elif field_type == float:
-            field_schema = {"type": "number"}
-        elif field_type == bool:
-            field_schema = {"type": "boolean"}
-        elif hasattr(field_type, '__origin__') and field_type.__origin__ is list:
-            # Handle List[T] - for simplicity, assuming List[Post] for now
-            field_schema = {"type": "array", "items": {}}
-        elif hasattr(field_type, '__args__') and len(field_type.__args__) > 0:
-            # Handle Optional[T] and similar
-            inner_type = field_type.__args__[0]
-            if inner_type == str:
-                field_schema = {"type": "string"}
-                # Add specific constraints for certain field names
-                if field_name == "title":
-                    field_schema.update({"minLength": 1, "maxLength": 255})
-                elif field_name == "content":
-                    field_schema.update({"minLength": 1})
-                elif field_name == "author":
-                    field_schema.update({"minLength": 1, "maxLength": 255})
-            elif inner_type == int:
-                field_schema = {"type": "integer"}
-            else:
-                field_schema = {"type": "object", "properties": {}}
-        else:
-            # For complex types like Post, use object with properties
-            if field_type == Post:
-                field_schema = {
-                    "type": "object",
-                    "properties": {
-                        "id": {"type": "integer", "description": "Unique identifier for the post"},
-                        "title": {"type": "string", "description": "Title of the post", "minLength": 1, "maxLength": 255},
-                        "content": {"type": "string", "description": "Content of the post", "minLength": 1},
-                        "author": {"type": "string", "description": "Author of the post", "minLength": 1, "maxLength": 255},
-                        "created_at": {"type": "string", "format": "date-time", "description": "Creation timestamp"},
-                        "updated_at": {"type": "string", "format": "date-time", "description": "Last update timestamp"}
-                    },
-                    "required": ["id", "title", "content", "author", "created_at", "updated_at"]
-                }
-            else:
-                field_schema = {"type": "object", "properties": {}}
-
-        properties[field_name] = field_schema
-        required.append(field_name)
-
-    # Add additionalProperties constraint for PostCreate and PostUpdate
-    result = {
-        "type": "object",
-        "properties": properties,
-        "required": required
-    }
-
-    # Add additionalProperties: false for PostCreate and PostUpdate to match original schemas
-    if typed_dict_type in [PostCreate, PostUpdate]:
-        result["additionalProperties"] = False
-
-    return result
-
-COMPONENTS = {
-    "schemas": {
-        "PostCreate": typed_dict_to_json_schema(PostCreate),
-        "PostUpdate": typed_dict_to_json_schema(PostUpdate),
-        "Post": typed_dict_to_json_schema(Post),
-        "PostListResponse": typed_dict_to_json_schema(PostListResponse),
-        "PostResponse": typed_dict_to_json_schema(PostResponse),
-        "DeleteResponse": typed_dict_to_json_schema(DeleteResponse),
-        "ErrorResponse": typed_dict_to_json_schema(ErrorResponse),
-        "Error": {
-            "type": "object",
-            "properties": {
-                "error": {"type": "string", "description": "Error message"}
-            },
-            "required": ["error"]
-        }
-    }
-}
-
-# Configure SchemaGenerator
-schema_generator = SchemaGenerator({
-    "openapi": "3.0.0",
-    "info": {
-        "title": "edu-blog API",
-        "description": "API for the edu-blog platform",
-        "version": "1.0.0"
-    },
-    "components": COMPONENTS
-})
 
 
 @endpoint("GET", "/api/posts/")
@@ -273,14 +117,6 @@ async def create_post(post_data: PostCreate) -> Post:
         content = post_data.get('content')
         author = post_data.get('author', 'Anonymous')
 
-        # Validate required fields
-        if title is None or not isinstance(title, str) or not title.strip():
-            raise ValueError("Title cannot be empty")
-        if content is None or not isinstance(content, str) or not content.strip():
-            raise ValueError("Content cannot be empty")
-        if author is None or not isinstance(author, str):
-            author = 'Anonymous'
-
         async with aiosqlite.connect('blog.db') as db:
             await db.execute(
                 'INSERT INTO posts (title, content, author) VALUES (?, ?, ?)',
@@ -329,14 +165,6 @@ async def update_post(post_id: int, post_data: PostUpdate) -> Post:
         title = post_data.get('title')
         content = post_data.get('content')
         author = post_data.get('author')
-
-        # Validate required fields
-        if title is None or not isinstance(title, str) or not title.strip():
-            raise ValueError("Title cannot be empty")
-        if content is None or not isinstance(content, str) or not content.strip():
-            raise ValueError("Content cannot be empty")
-        if author is None or not isinstance(author, str):
-            author = 'Anonymous'
 
         async with aiosqlite.connect('blog.db') as db:
             await db.execute(
