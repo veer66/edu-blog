@@ -14,13 +14,13 @@ def get_schema():
     with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
         json.dump(schema, f)
         temp_path = f.name
-    
+
     # Load the schema from the temporary file
     loaded_schema = schemathesis.openapi.from_path(temp_path)
-    
+
     # Clean up the temporary file
     os.unlink(temp_path)
-    
+
     return loaded_schema
 
 
@@ -36,7 +36,7 @@ def test_schema_validity():
     assert schema_obj['openapi'] == '3.0.0'
     assert 'paths' in schema_obj
     assert 'components' in schema_obj
-    
+
     # Verify we have the expected endpoints
     paths = schema_obj['paths']
     assert '/api/posts/' in paths
@@ -49,7 +49,7 @@ def test_schemathesis_schema_loading():
     # The schema should have operations
     operations_count = sum(len(methods) for _, methods in schema.items())
     assert operations_count > 0, "Schema should have at least one operation"
-    
+
     # Verify we have the expected operations
     expected_paths = ['/api/posts/', '/api/posts/{post_id}']
     for path in expected_paths:
@@ -63,12 +63,12 @@ def test_expected_endpoints_exist():
     paths = [path for path, _ in schema.items()]
     assert '/api/posts/' in paths
     assert '/api/posts/{post_id}' in paths
-    
+
     # Check that each path has the expected methods
     posts_methods = [method for method, _ in schema['/api/posts/'].items()]
     assert 'GET' in [m.upper() for m in posts_methods]
     assert 'POST' in [m.upper() for m in posts_methods]
-    
+
     post_detail_methods = [method for method, _ in schema['/api/posts/{post_id}'].items()]
     assert 'GET' in [m.upper() for m in post_detail_methods]
     assert 'PUT' in [m.upper() for m in post_detail_methods]
@@ -81,7 +81,7 @@ def test_schema_components():
     schema_obj = schema_generator.get_schema(routes=app.routes)
     components = schema_obj.get('components', {})
     schemas = components.get('schemas', {})
-    
+
     # Check that we have the expected schemas generated from TypedDict
     expected_schemas = ['PostCreate', 'PostUpdate', 'Post', 'DeleteResponse', 'ErrorResponse']
     for schema_name in expected_schemas:
@@ -92,10 +92,10 @@ def test_schema_components():
 def test_decorator_metadata():
     """Test that the @endpoint decorator properly adds metadata."""
     from main import create_post, get_post, update_post, delete_post, list_posts
-    
+
     # Check that decorated functions have the expected metadata
     decorated_functions = [create_post, get_post, update_post, delete_post, list_posts]
-    
+
     for func in decorated_functions:
         assert hasattr(func, '_endpoint_meta'), f"{func.__name__} should have endpoint metadata"
         meta = func._endpoint_meta
