@@ -11,9 +11,13 @@ import datetime
 from typing import Dict, List, Optional, get_type_hints, get_origin, get_args, TypedDict
 import os
 import json
-from jsonschema import validate, ValidationError
+from jsonschema import validate
 import inspect
 import functools
+
+# Define ValidationError for our custom validation
+class ValidationError(Exception):
+    pass
 
 
 # Decorator for defining endpoints with type annotations
@@ -95,6 +99,70 @@ def endpoint(method: str, path: str):
                 "required": required
             }
 
+        # Create validators based on TypedDict annotations
+        def create_typeddict_validator(typed_dict_type):
+            """Create a validator function based on TypedDict annotations."""
+            if not hasattr(typed_dict_type, '__annotations__'):
+                return lambda data: data  # No validation if no annotations
+
+            def validate(data):
+                # Basic type validation based on annotations
+                for field_name, field_type in typed_dict_type.__annotations__.items():
+                    if field_name not in data:
+                        # Check if field is required (not Optional)
+                        if hasattr(field_type, '__origin__') and field_type.__origin__ is not type(None):
+                            # This is a simplification - in real usage, Optional would be handled differently
+                            if field_name in typed_dict_type.__annotations__:  # If it's in annotations, it's required unless Optional
+                                raise ValidationError(f"Missing required field: {field_name}")
+                        continue
+
+                    value = data[field_name]
+
+                    # Validate based on type annotation
+                    if field_type == str:
+                        if not isinstance(value, str):
+                            raise ValidationError(f"Field {field_name} must be a string, got {type(value).__name__}")
+                    elif field_type == int:
+                        if not isinstance(value, int):
+                            raise ValidationError(f"Field {field_name} must be an integer, got {type(value).__name__}")
+                    elif field_type == float:
+                        if not isinstance(value, (int, float)):  # floats can come as ints from JSON
+                            raise ValidationError(f"Field {field_name} must be a number, got {type(value).__name__}")
+                    elif field_type == bool:
+                        if not isinstance(value, bool):
+                            raise ValidationError(f"Field {field_name} must be a boolean, got {type(value).__name__}")
+                    elif hasattr(field_type, '__origin__') and field_type.__origin__ is list:
+                        if not isinstance(value, list):
+                            raise ValidationError(f"Field {field_name} must be a list, got {type(value).__name__}")
+                        # Optionally validate list elements if element type is specified
+                        if hasattr(field_type, '__args__') and field_type.__args__:
+                            inner_type = field_type.__args__[0]
+                            if hasattr(inner_type, '__annotations__'):  # If it's a TypedDict
+                                inner_validator = create_typeddict_validator(inner_type)
+                                for i, item in enumerate(value):
+                                    try:
+                                        inner_validator(item)
+                                    except ValidationError as e:
+                                        raise ValidationError(f"Item {i} in field {field_name} validation error: {e}")
+                    elif hasattr(field_type, '__args__') and len(field_type.__args__) > 0:
+                        # Handle Optional[T] and similar
+                        inner_type = field_type.__args__[0]
+                        if inner_type == str and not isinstance(value, str):
+                            raise ValidationError(f"Field {field_name} must be a string, got {type(value).__name__}")
+                        elif inner_type == int and not isinstance(value, int):
+                            raise ValidationError(f"Field {field_name} must be an integer, got {type(value).__name__}")
+                        elif inner_type == float and not isinstance(value, (int, float)):
+                            raise ValidationError(f"Field {field_name} must be a number, got {type(value).__name__}")
+                        elif inner_type == bool and not isinstance(value, bool):
+                            raise ValidationError(f"Field {field_name} must be a boolean, got {type(value).__name__}")
+                        elif hasattr(inner_type, '__annotations__'):  # Nested TypedDict
+                            inner_validator = create_typeddict_validator(inner_type)
+                            inner_validator(value)
+
+                return data
+
+            return validate
+
         # Create a wrapper function that handles the request/response
         async def wrapper(request):
             # Get the actual parameters from the request
@@ -129,14 +197,23 @@ def endpoint(method: str, path: str):
 
                 # Validate against the TypedDict schema if it's a TypedDict
                 if hasattr(actual_body_param_type, '__annotations__'):
-                    # Convert TypedDict to JSON schema for validation
-                    body_schema = typed_dict_to_schema(actual_body_param_type)
+                    # Use the more sophisticated validator based on TypedDict
                     try:
-                        validate(instance=request_body, schema=body_schema)
+                        validator = create_typeddict_validator(actual_body_param_type)
+                        validated_data = validator(request_body)
+                        params[actual_body_param_name] = validated_data
                     except ValidationError as e:
-                        return JSONResponse({'error': f'Validation error: {e.message}'}, status_code=400)
+                        return JSONResponse({'error': f'Validation error: {str(e)}'}, status_code=400)
+                else:
+                    # Fallback to basic JSON schema validation
+                    body_schema = typed_dict_to_schema(actual_body_param_type)
+                    if body_schema:  # Only validate if we have a schema
+                        try:
+                            validate(instance=request_body, schema=body_schema)
+                        except ValidationError as e:
+                            return JSONResponse({'error': f'Validation error: {e.message}'}, status_code=400)
 
-                params[actual_body_param_name] = request_body
+                    params[actual_body_param_name] = request_body
 
             try:
                 # Call the original function with the extracted parameters
