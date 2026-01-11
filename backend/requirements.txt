@@ -1,10 +1,9 @@
-# Dependencies for edu-blog
-starlette==0.35.0
-uvicorn==0.24.0
-hypothesis==6.92.0
 aiosqlite==0.19.0
 jsonschema==4.26.0
-typing_extensions==4.15.0
-pyyaml==6.0.3
-PyJWT==2.8.0
+pyjwt==2.8.0
 python-dotenv==1.0.0
+pyyaml==6.0.3
+schemathesis==4.8.0
+starlette==0.35.0
+typing_extensions==4.15.0
+uvicorn==0.24.0
