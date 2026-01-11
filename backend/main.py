@@ -5,6 +5,7 @@ from starlette.staticfiles import StaticFiles
 from starlette.middleware import Middleware
 from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
+from starlette.schemas import SchemaGenerator
 import aiosqlite
 import datetime
 from typing import Dict, List, Optional
@@ -36,226 +37,67 @@ POST_UPDATE_SCHEMA = {
     "additionalProperties": False
 }
 
-# Utility functions to generate OpenAPI from JSON Schemas
-def json_schema_to_openapi_component(name, schema):
-    """Convert a JSON schema to an OpenAPI component"""
-    return {name: schema.copy()}
-
-def generate_openapi_from_schemas():
-    """Generate OpenAPI specification from JSON schemas"""
-    # Convert our JSON schemas to OpenAPI components
-    components = {
-        "schemas": {
-            "NewPost": POST_SCHEMA,
-            "UpdatePost": POST_UPDATE_SCHEMA,
-            "Post": {
-                "type": "object",
-                "properties": {
-                    "id": {"type": "integer", "description": "Unique identifier for the post"},
-                    "title": {"type": "string", "description": "Title of the post"},
-                    "content": {"type": "string", "description": "Content of the post"},
-                    "author": {"type": "string", "description": "Author of the post"},
-                    "created_at": {"type": "string", "format": "date-time", "description": "Creation timestamp"},
-                    "updated_at": {"type": "string", "format": "date-time", "description": "Last update timestamp"}
-                },
-                "required": ["id", "title", "content", "author", "created_at", "updated_at"]
+# Define schema components
+COMPONENTS = {
+    "schemas": {
+        "NewPost": POST_SCHEMA,
+        "UpdatePost": POST_UPDATE_SCHEMA,
+        "Post": {
+            "type": "object",
+            "properties": {
+                "id": {"type": "integer", "description": "Unique identifier for the post"},
+                "title": {"type": "string", "description": "Title of the post"},
+                "content": {"type": "string", "description": "Content of the post"},
+                "author": {"type": "string", "description": "Author of the post"},
+                "created_at": {"type": "string", "format": "date-time", "description": "Creation timestamp"},
+                "updated_at": {"type": "string", "format": "date-time", "description": "Last update timestamp"}
             },
-            "Error": {
-                "type": "object",
-                "properties": {
-                    "error": {"type": "string", "description": "Error message"}
-                },
-                "required": ["error"]
+            "required": ["id", "title", "content", "author", "created_at", "updated_at"]
+        },
+        "Error": {
+            "type": "object",
+            "properties": {
+                "error": {"type": "string", "description": "Error message"}
             },
-            "DeleteResponse": {
-                "type": "object",
-                "properties": {
-                    "message": {"type": "string", "description": "Success message"}
-                },
-                "required": ["message"]
-            }
+            "required": ["error"]
+        },
+        "DeleteResponse": {
+            "type": "object",
+            "properties": {
+                "message": {"type": "string", "description": "Success message"}
+            },
+            "required": ["message"]
         }
     }
+}
 
-    # Define the paths based on our endpoints
-    paths = {
-        "/api/posts/": {
-            "get": {
-                "summary": "List all posts",
-                "responses": {
-                    "200": {
-                        "description": "List of blog posts",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "array",
-                                    "items": {
-                                        "$ref": "#/components/schemas/Post"
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            "post": {
-                "summary": "Create a new post",
-                "requestBody": {
-                    "required": True,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/NewPost"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "201": {
-                        "description": "Post created successfully",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/Post"
-                                }
-                            }
-                        }
-                    },
-                    "400": {
-                        "description": "Validation error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/Error"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/api/posts/{post_id}": {
-            "get": {
-                "summary": "Get a specific post",
-                "parameters": [
-                    {
-                        "name": "post_id",
-                        "in": "path",
-                        "required": True,
-                        "schema": {
-                            "type": "integer"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "A single blog post",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/Post"
-                                }
-                            }
-                        }
-                    },
-                    "404": {
-                        "description": "Post not found"
-                    }
-                }
-            },
-            "put": {
-                "summary": "Update a specific post",
-                "parameters": [
-                    {
-                        "name": "post_id",
-                        "in": "path",
-                        "required": True,
-                        "schema": {
-                            "type": "integer"
-                        }
-                    }
-                ],
-                "requestBody": {
-                    "required": True,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/UpdatePost"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "200": {
-                        "description": "Post updated successfully",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/Post"
-                                }
-                            }
-                        }
-                    },
-                    "400": {
-                        "description": "Validation error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/Error"
-                                }
-                            }
-                        }
-                    },
-                    "404": {
-                        "description": "Post not found"
-                    }
-                }
-            },
-            "delete": {
-                "summary": "Delete a specific post",
-                "parameters": [
-                    {
-                        "name": "post_id",
-                        "in": "path",
-                        "required": True,
-                        "schema": {
-                            "type": "integer"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Post deleted successfully",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/DeleteResponse"
-                                }
-                            }
-                        }
-                    },
-                    "404": {
-                        "description": "Post not found"
-                    }
-                }
-            }
-        }
-    }
-
-    return {
-        "openapi": "3.0.0",
-        "info": {
-            "title": "edu-blog API",
-            "description": "API for the edu-blog platform",
-            "version": "1.0.0"
-        },
-        "paths": paths,
-        "components": components
-    }
+# Configure SchemaGenerator
+schema_generator = SchemaGenerator({
+    "openapi": "3.0.0",
+    "info": {
+        "title": "edu-blog API",
+        "description": "API for the edu-blog platform",
+        "version": "1.0.0"
+    },
+    "components": COMPONENTS
+})
 
 
 # API Routes
 async def list_posts(request):
+    """
+    summary: List all posts
+    description: Retrieve a list of all blog posts
+    responses:
+      200:
+        description: A list of blog posts
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/Post'
+    """
     async with aiosqlite.connect('blog.db') as db:
         async with db.execute('SELECT * FROM posts ORDER BY created_at DESC') as cursor:
             rows = await cursor.fetchall()
@@ -275,6 +117,29 @@ async def list_posts(request):
 
 
 async def get_post(request):
+    """
+    summary: Get a specific post
+    description: Retrieve a single blog post by ID
+    parameters:
+      - name: post_id
+        in: path
+        required: true
+        schema:
+          type: integer
+    responses:
+      200:
+        description: A single blog post
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Post'
+      404:
+        description: Post not found
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Error'
+    """
     post_id = int(request.path_params['post_id'])
 
     async with aiosqlite.connect('blog.db') as db:
@@ -297,6 +162,29 @@ async def get_post(request):
 
 
 async def create_post(request):
+    """
+    summary: Create a new post
+    description: Create a new blog post
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/NewPost'
+    responses:
+      201:
+        description: Post created successfully
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Post'
+      400:
+        description: Validation error
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Error'
+    """
     try:
         data = await request.json()
     except Exception:
@@ -338,6 +226,41 @@ async def create_post(request):
 
 
 async def update_post(request):
+    """
+    summary: Update a specific post
+    description: Update an existing blog post by ID
+    parameters:
+      - name: post_id
+        in: path
+        required: true
+        schema:
+          type: integer
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/UpdatePost'
+    responses:
+      200:
+        description: Post updated successfully
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Post'
+      400:
+        description: Validation error
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Error'
+      404:
+        description: Post not found
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Error'
+    """
     post_id = int(request.path_params['post_id'])
 
     try:
@@ -384,6 +307,29 @@ async def update_post(request):
 
 
 async def delete_post(request):
+    """
+    summary: Delete a specific post
+    description: Delete a blog post by ID
+    parameters:
+      - name: post_id
+        in: path
+        required: true
+        schema:
+          type: integer
+    responses:
+      200:
+        description: Post deleted successfully
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeleteResponse'
+      404:
+        description: Post not found
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Error'
+    """
     post_id = int(request.path_params['post_id'])
 
     async with aiosqlite.connect('blog.db') as db:
@@ -399,14 +345,9 @@ async def delete_post(request):
         return JSONResponse({'message': 'Post deleted successfully'})
 
 
-# OpenAPI Schema Definition
-def get_openapi_schema():
-    return generate_openapi_from_schemas()
-
-
 # OpenAPI endpoint
 async def openapi_json(request):
-    return JSONResponse(get_openapi_schema())
+    return schema_generator.OpenAPIResponse(request=request)
 
 
 # Swagger UI endpoint
@@ -455,6 +396,12 @@ middleware = [
 ]
 
 app = Starlette(routes=routes, middleware=middleware)
+
+# Generate the schema after app creation
+@app.on_event('startup')
+async def startup_event():
+    # Generate schema once on startup
+    schema = schema_generator.get_schema(routes=app.routes)
 
 
 if __name__ == '__main__':
