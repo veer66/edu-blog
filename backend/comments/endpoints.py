@@ -5,43 +5,7 @@ import json
 from jsonschema import validate, ValidationError
 from typing import get_type_hints
 from shared.decorators.endpoint_decorator import endpoint
-
-
-# TypedDict definitions for comments
-class CommentCreate(TypedDict):
-    post_id: int
-    content: str
-    author: str | None
-
-
-class CommentUpdate(TypedDict):
-    content: str
-    author: str | None
-
-
-class Comment(TypedDict):
-    id: int
-    post_id: int
-    content: str
-    author: str
-    created_at: str
-    updated_at: str
-
-
-class CommentListResponse(TypedDict):
-    comments: list[Comment]
-
-
-class CommentResponse(TypedDict):
-    comment: Comment
-
-
-class DeleteResponse(TypedDict):
-    message: str
-
-
-class ErrorResponse(TypedDict):
-    error: str
+from comments.schema import CommentCreate, CommentUpdate, Comment, CommentListResponse, CommentResponse, DeleteResponse, ErrorResponse
 
 
 # Helper function to get a comment by ID

@@ -4,6 +4,9 @@ import json
 from jsonschema import validate
 import inspect
 import functools
+from posts.schema import PostCreate, PostUpdate, Post, PostListResponse, PostResponse
+from comments.schema import CommentCreate, CommentUpdate, Comment, CommentListResponse, CommentResponse
+
 # Define ValidationError for our custom validation
 class ValidationError(Exception):
     pass
@@ -114,48 +117,6 @@ def typed_dict_to_json_schema(typed_dict_type):
     return result
 
 
-# Define the TypedDict classes here for schema generation
-class PostCreate(TypedDict):
-    title: Annotated[str, {"min_length": 1}]
-    content: str
-    author: str | None
-
-
-class PostUpdate(TypedDict):
-    title: Annotated[str, {"min_length": 1}]
-    content: str
-    author: str | None
-
-
-class Post(TypedDict):
-    id: int
-    title: Annotated[str, {"min_length": 1}]
-    content: str
-    author: str
-    created_at: str
-    updated_at: str
-
-
-class CommentCreate(TypedDict):
-    post_id: int
-    content: str
-    author: str | None
-
-
-class CommentUpdate(TypedDict):
-    content: str
-    author: str | None
-
-
-class Comment(TypedDict):
-    id: int
-    post_id: int
-    content: str
-    author: str
-    created_at: str
-    updated_at: str
-
-
 # Define schema components
 COMPONENTS = {
     "schemas": {
@@ -163,12 +124,12 @@ COMPONENTS = {
         "PostCreate": typed_dict_to_json_schema(PostCreate),
         "PostUpdate": typed_dict_to_json_schema(PostUpdate),
         "Post": typed_dict_to_json_schema(Post),
-        
+
         # Comments schemas
         "CommentCreate": typed_dict_to_json_schema(CommentCreate),
         "CommentUpdate": typed_dict_to_json_schema(CommentUpdate),
         "Comment": typed_dict_to_json_schema(Comment),
-        
+
         # Common response schemas
         "DeleteResponse": {
             "type": "object",

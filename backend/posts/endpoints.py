@@ -5,44 +5,10 @@ import json
 from jsonschema import validate, ValidationError
 from typing import get_type_hints
 from shared.decorators.endpoint_decorator import endpoint
+from posts.schema import PostCreate, PostUpdate, Post, PostListResponse, PostResponse, DeleteResponse, ErrorResponse
 
 
-# TypedDict definitions for posts
-class PostCreate(TypedDict):
-    title: str
-    content: str
-    author: str | None
-
-
-class PostUpdate(TypedDict):
-    title: str
-    content: str
-    author: str | None
-
-
-class Post(TypedDict):
-    id: int
-    title: str
-    content: str
-    author: str
-    created_at: str
-    updated_at: str
-
-
-class PostListResponse(TypedDict):
-    posts: list[Post]
-
-
-class PostResponse(TypedDict):
-    post: Post
-
-
-class DeleteResponse(TypedDict):
-    message: str
-
-
-class ErrorResponse(TypedDict):
-    error: str
+# Helper function to get a post by ID
 
 
 # Helper function to get a post by ID

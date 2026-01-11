@@ -24,25 +24,11 @@ from posts.endpoints import (
 from comments.endpoints import (
     list_comments, get_comment, create_comment, update_comment, delete_comment
 )
-from schema import schema_generator, Post, PostCreate, PostUpdate
+from schema import schema_generator
+from posts.schema import Post, PostCreate, PostUpdate, PostListResponse, PostResponse, DeleteResponse, ErrorResponse
 
 # Import the endpoint decorator from the shared decorators module
 from shared.decorators.endpoint_decorator import endpoint
-
-# Define response TypedDict classes that are used in main.py but not in schema.py
-from typing import TypedDict
-
-class PostListResponse(TypedDict):
-    posts: list[Post]
-
-class PostResponse(TypedDict):
-    post: Post
-
-class DeleteResponse(TypedDict):
-    message: str
-
-class ErrorResponse(TypedDict):
-    error: str
 
 
 @endpoint("GET", "/api/posts/")
