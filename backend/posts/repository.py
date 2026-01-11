@@ -1,14 +1,17 @@
-from typing import List, Optional
 from posts.dto import Post, PostCreate, PostUpdate
 import aiosqlite
 from shared.context import db_path_var
+from typing import Union
 
 # Define the columns for the posts table
 POST_COLUMNS = ["id", "title", "content", "author", "created_at", "updated_at"]
 POST_COLUMNS_WITHOUT_ID = ["title", "content", "author"]
 
+# Type alias for Optional types
+NoneType = type(None)
 
-async def get_all_posts() -> List[Post]:
+
+async def get_all_posts() -> list[Post]:
     """Retrieve all posts from the database."""
     db_path = db_path_var.get()
     async with aiosqlite.connect(db_path) as db:
@@ -28,7 +31,7 @@ async def get_all_posts() -> List[Post]:
 
         return posts
 
-async def get_post_by_id(post_id: int) -> Optional[Post]:
+async def get_post_by_id(post_id: int) -> Post | None:
     """Retrieve a single post by ID."""
     db_path = db_path_var.get()
     async with aiosqlite.connect(db_path) as db:

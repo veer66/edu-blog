@@ -9,7 +9,7 @@ from starlette.responses import Response
 from starlette.schemas import SchemaGenerator
 import aiosqlite
 import datetime
-from typing import Dict, get_type_hints, get_origin, get_args, TypedDict
+from typing import get_type_hints, get_origin, get_args, TypedDict
 import os
 import json
 from jsonschema import validate

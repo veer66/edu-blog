@@ -1,4 +1,4 @@
-from typing import TypedDict, Annotated, List
+from typing import TypedDict, Annotated
 
 class PostCreate(TypedDict):
     title: Annotated[str, {"min_length": 1}]
@@ -22,7 +22,7 @@ class Post(TypedDict):
 
 
 class PostListResponse(TypedDict):
-    posts: List[Post]
+    posts: list[Post]
 
 
 class PostResponse(TypedDict):

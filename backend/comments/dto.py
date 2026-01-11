@@ -1,4 +1,4 @@
-from typing import TypedDict, Annotated, List
+from typing import TypedDict, Annotated
 
 class CommentCreate(TypedDict):
     post_id: int
@@ -21,7 +21,7 @@ class Comment(TypedDict):
 
 
 class CommentListResponse(TypedDict):
-    comments: List[Comment]
+    comments: list[Comment]
 
 
 class CommentResponse(TypedDict):

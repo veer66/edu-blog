@@ -1,14 +1,17 @@
-from typing import List, Optional
 from comments.dto import Comment, CommentCreate, CommentUpdate
 import aiosqlite
 from shared.context import db_path_var
+from typing import Union
 
 # Define the columns for the comments table
 COMMENT_COLUMNS = ["id", "post_id", "content", "author", "created_at", "updated_at"]
 COMMENT_COLUMNS_WITHOUT_ID = ["post_id", "content", "author"]
 
+# Type alias for Optional types
+NoneType = type(None)
 
-async def get_comments_by_post_id(post_id: int) -> List[Comment]:
+
+async def get_comments_by_post_id(post_id: int) -> list[Comment]:
     """Retrieve all comments for a specific post."""
     db_path = db_path_var.get()
     async with aiosqlite.connect(db_path) as db:
@@ -28,7 +31,7 @@ async def get_comments_by_post_id(post_id: int) -> List[Comment]:
 
         return comments
 
-async def get_comment_by_id(comment_id: int) -> Optional[Comment]:
+async def get_comment_by_id(comment_id: int) -> Comment | None:
     """Retrieve a single comment by ID."""
     db_path = db_path_var.get()
     async with aiosqlite.connect(db_path) as db:
