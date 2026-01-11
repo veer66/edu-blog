@@ -293,22 +293,43 @@ def endpoint(method: str, path: str):
                 if line.strip():
                     doc_parts.append(f"        {line}")
 
-        # Add response schema if return type is a TypedDict
-        if return_type and hasattr(return_type, '__annotations__'):
-            response_schema = typed_dict_to_schema(return_type)
-            doc_parts.append("responses:")
-            doc_parts.append("  200:")
-            doc_parts.append("    description: Success response")
-            doc_parts.append("    content:")
-            doc_parts.append("      application/json:")
-            doc_parts.append("        schema:")
-            # Format the response schema properly
-            import yaml
-            schema_yaml = yaml.dump(response_schema, default_flow_style=False)
-            schema_lines = schema_yaml.split('\n')
-            for line in schema_lines:
-                if line.strip():
-                    doc_parts.append(f"          {line}")
+        # Add response schema based on return type
+        if return_type:
+            # Handle List[SomeType] return types
+            if hasattr(return_type, '__origin__') and return_type.__origin__ is list:
+                # This is a List[SomeType] return type
+                inner_type = return_type.__args__[0] if return_type.__args__ else None
+                if hasattr(inner_type, '__annotations__'):
+                    inner_schema = typed_dict_to_schema(inner_type)
+                    response_schema = {
+                        "type": "array",
+                        "items": inner_schema
+                    }
+                else:
+                    response_schema = {"type": "array", "items": {}}
+            elif hasattr(return_type, '__annotations__'):
+                # This is a regular TypedDict return type
+                response_schema = typed_dict_to_schema(return_type)
+            else:
+                # Generic fallback
+                response_schema = {"type": "object"}
+        else:
+            # No return type annotation
+            response_schema = {"type": "object"}
+
+        doc_parts.append("responses:")
+        doc_parts.append("  200:")
+        doc_parts.append("    description: Success response")
+        doc_parts.append("    content:")
+        doc_parts.append("      application/json:")
+        doc_parts.append("        schema:")
+        # Format the response schema properly
+        import yaml
+        schema_yaml = yaml.dump(response_schema, default_flow_style=False)
+        schema_lines = schema_yaml.split('\n')
+        for line in schema_lines:
+            if line.strip():
+                doc_parts.append(f"          {line}")
 
         wrapper.__doc__ = '\n'.join(doc_parts)
 
