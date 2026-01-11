@@ -3,12 +3,16 @@ from posts.dto import Post, PostCreate, PostUpdate
 import aiosqlite
 from shared.context import db_path_var
 
+# Define the columns for the posts table
+POST_COLUMNS = ["id", "title", "content", "author", "created_at", "updated_at"]
+POST_COLUMNS_WITHOUT_ID = ["title", "content", "author"]
+
 
 async def get_all_posts() -> List[Post]:
     """Retrieve all posts from the database."""
     db_path = db_path_var.get()
     async with aiosqlite.connect(db_path) as db:
-        async with db.execute('SELECT id, title, content, author, created_at, updated_at FROM posts ORDER BY created_at DESC') as cursor:
+        async with db.execute(f'SELECT {", ".join(POST_COLUMNS)} FROM posts ORDER BY created_at DESC') as cursor:
             rows = await cursor.fetchall()
 
         posts = []
@@ -28,7 +32,7 @@ async def get_post_by_id(post_id: int) -> Optional[Post]:
     """Retrieve a single post by ID."""
     db_path = db_path_var.get()
     async with aiosqlite.connect(db_path) as db:
-        async with db.execute('SELECT id, title, content, author, created_at, updated_at FROM posts WHERE id = ?', (post_id,)) as cursor:
+        async with db.execute(f'SELECT {", ".join(POST_COLUMNS)} FROM posts WHERE id = ?', (post_id,)) as cursor:
             row = await cursor.fetchone()
 
         if row is None:
@@ -52,7 +56,7 @@ async def create_post(post_data: PostCreate) -> Post:
 
     async with aiosqlite.connect(db_path) as db:
         await db.execute(
-            'INSERT INTO posts (title, content, author) VALUES (?, ?, ?)',
+            f'INSERT INTO posts ({", ".join(POST_COLUMNS_WITHOUT_ID)}) VALUES (?, ?, ?)',
             (title, content, author)
         )
         await db.commit()
@@ -62,7 +66,7 @@ async def create_post(post_data: PostCreate) -> Post:
             post_id = (await cursor.fetchone())[0]
 
         # Return the created post
-        async with db.execute('SELECT id, title, content, author, created_at, updated_at FROM posts WHERE id = ?', (post_id,)) as cursor:
+        async with db.execute(f'SELECT {", ".join(POST_COLUMNS)} FROM posts WHERE id = ?', (post_id,)) as cursor:
             row = await cursor.fetchone()
 
         if row is None:
@@ -88,7 +92,7 @@ async def update_post(post_id: int, post_data: PostUpdate) -> Post:
 
     async with aiosqlite.connect(db_path) as db:
         await db.execute(
-            '''UPDATE posts SET title = ?, content = ?, author = ?, updated_at = CURRENT_TIMESTAMP
+            f'''UPDATE posts SET title = ?, content = ?, author = ?, updated_at = CURRENT_TIMESTAMP
                WHERE id = ?''',
             (title, content, author, post_id)
         )

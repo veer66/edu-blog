@@ -3,12 +3,16 @@ from comments.dto import Comment, CommentCreate, CommentUpdate
 import aiosqlite
 from shared.context import db_path_var
 
+# Define the columns for the comments table
+COMMENT_COLUMNS = ["id", "post_id", "content", "author", "created_at", "updated_at"]
+COMMENT_COLUMNS_WITHOUT_ID = ["post_id", "content", "author"]
+
 
 async def get_comments_by_post_id(post_id: int) -> List[Comment]:
     """Retrieve all comments for a specific post."""
     db_path = db_path_var.get()
     async with aiosqlite.connect(db_path) as db:
-        async with db.execute('SELECT id, post_id, content, author, created_at, updated_at FROM comments WHERE post_id = ? ORDER BY created_at ASC', (post_id,)) as cursor:
+        async with db.execute(f'SELECT {", ".join(COMMENT_COLUMNS)} FROM comments WHERE post_id = ? ORDER BY created_at ASC', (post_id,)) as cursor:
             rows = await cursor.fetchall()
 
         comments = []
@@ -28,7 +32,7 @@ async def get_comment_by_id(comment_id: int) -> Optional[Comment]:
     """Retrieve a single comment by ID."""
     db_path = db_path_var.get()
     async with aiosqlite.connect(db_path) as db:
-        async with db.execute('SELECT id, post_id, content, author, created_at, updated_at FROM comments WHERE id = ?', (comment_id,)) as cursor:
+        async with db.execute(f'SELECT {", ".join(COMMENT_COLUMNS)} FROM comments WHERE id = ?', (comment_id,)) as cursor:
             row = await cursor.fetchone()
 
         if row is None:
@@ -52,7 +56,7 @@ async def create_comment(comment_data: CommentCreate) -> Comment:
 
     async with aiosqlite.connect(db_path) as db:
         await db.execute(
-            'INSERT INTO comments (post_id, content, author) VALUES (?, ?, ?)',
+            f'INSERT INTO comments ({", ".join(COMMENT_COLUMNS_WITHOUT_ID)}) VALUES (?, ?, ?)',
             (post_id, content, author)
         )
         await db.commit()
@@ -62,7 +66,7 @@ async def create_comment(comment_data: CommentCreate) -> Comment:
             comment_id = (await cursor.fetchone())[0]
 
         # Return the created comment
-        async with db.execute('SELECT id, post_id, content, author, created_at, updated_at FROM comments WHERE id = ?', (comment_id,)) as cursor:
+        async with db.execute(f'SELECT {", ".join(COMMENT_COLUMNS)} FROM comments WHERE id = ?', (comment_id,)) as cursor:
             row = await cursor.fetchone()
 
         if row is None:
@@ -87,7 +91,7 @@ async def update_comment(comment_id: int, comment_data: CommentUpdate) -> Commen
 
     async with aiosqlite.connect(db_path) as db:
         await db.execute(
-            '''UPDATE comments SET content = ?, author = ?, updated_at = CURRENT_TIMESTAMP
+            f'''UPDATE comments SET content = ?, author = ?, updated_at = CURRENT_TIMESTAMP
                WHERE id = ?''',
             (content, author, comment_id)
         )
