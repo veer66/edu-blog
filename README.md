@@ -38,7 +38,7 @@ This project serves as a learning exercise to explore several architectural conc
 ### Backend Setup
 1. Navigate to the backend directory:
 ```bash
-cd blog-engine/backend
+cd edu-blog/backend
 ```
 
 2. Create a virtual environment:
@@ -67,7 +67,7 @@ The backend will be available at `http://localhost:8000`
 ### Frontend Setup
 1. Navigate to the frontend directory:
 ```bash
-cd blog-engine/frontend
+cd edu-blog/frontend
 ```
 
 2. Install Clojure (requires Java 8+):
@@ -139,7 +139,7 @@ After installing Sqitch, you can manage the database schema:
 
 ```bash
 # Navigate to the backend directory
-cd blog-engine/backend
+cd edu-blog/backend
 
 # Deploy the database schema
 sqitch deploy
