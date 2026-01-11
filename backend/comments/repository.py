@@ -18,18 +18,7 @@ async def get_comments_by_post_id(post_id: int) -> list[Comment]:
         async with db.execute(f'SELECT {", ".join(COMMENT_COLUMNS)} FROM comments WHERE post_id = ? ORDER BY created_at ASC', (post_id,)) as cursor:
             rows = await cursor.fetchall()
 
-        comments = []
-        for row in rows:
-            comments.append({
-                'id': row[0],
-                'post_id': row[1],
-                'content': row[2],
-                'author': row[3],
-                'created_at': row[4],
-                'updated_at': row[5]
-            })
-
-        return comments
+        return list(map(lambda row: dict(zip(COMMENT_COLUMNS, row)), rows))
 
 async def get_comment_by_id(comment_id: int) -> Comment | None:
     """Retrieve a single comment by ID."""
@@ -41,14 +30,7 @@ async def get_comment_by_id(comment_id: int) -> Comment | None:
         if row is None:
             return None
 
-        return {
-            'id': row[0],
-            'post_id': row[1],
-            'content': row[2],
-            'author': row[3],
-            'created_at': row[4],
-            'updated_at': row[5]
-        }
+        return dict(zip(COMMENT_COLUMNS, row))
 
 async def create_comment(comment_data: CommentCreate) -> Comment:
     """Create a new comment in the database."""
@@ -75,16 +57,7 @@ async def create_comment(comment_data: CommentCreate) -> Comment:
         if row is None:
             raise Exception("Created comment could not be retrieved")
 
-        created_comment = {
-            'id': row[0],
-            'post_id': row[1],
-            'content': row[2],
-            'author': row[3],
-            'created_at': row[4],
-            'updated_at': row[5]
-        }
-
-        return created_comment
+        return dict(zip(COMMENT_COLUMNS, row))
 
 async def update_comment(comment_id: int, comment_data: CommentUpdate) -> Comment:
     """Update an existing comment in the database."""

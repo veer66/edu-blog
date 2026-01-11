@@ -18,18 +18,7 @@ async def get_all_posts() -> list[Post]:
         async with db.execute(f'SELECT {", ".join(POST_COLUMNS)} FROM posts ORDER BY created_at DESC') as cursor:
             rows = await cursor.fetchall()
 
-        posts = []
-        for row in rows:
-            posts.append({
-                'id': row[0],
-                'title': row[1],
-                'content': row[2],
-                'author': row[3],
-                'created_at': row[4],
-                'updated_at': row[5]
-            })
-
-        return posts
+        return list(map(lambda row: dict(zip(POST_COLUMNS, row)), rows))
 
 async def get_post_by_id(post_id: int) -> Post | None:
     """Retrieve a single post by ID."""
@@ -41,14 +30,7 @@ async def get_post_by_id(post_id: int) -> Post | None:
         if row is None:
             return None
 
-        return {
-            'id': row[0],
-            'title': row[1],
-            'content': row[2],
-            'author': row[3],
-            'created_at': row[4],
-            'updated_at': row[5]
-        }
+        return dict(zip(POST_COLUMNS, row))
 
 async def create_post(post_data: PostCreate) -> Post:
     """Create a new post in the database."""
@@ -75,16 +57,7 @@ async def create_post(post_data: PostCreate) -> Post:
         if row is None:
             raise Exception("Created post could not be retrieved")
 
-        created_post = {
-            'id': row[0],
-            'title': row[1],
-            'content': row[2],
-            'author': row[3],
-            'created_at': row[4],
-            'updated_at': row[5]
-        }
-
-        return created_post
+        return dict(zip(POST_COLUMNS, row))
 
 async def update_post(post_id: int, post_data: PostUpdate) -> Post:
     """Update an existing post in the database."""
