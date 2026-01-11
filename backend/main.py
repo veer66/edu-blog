@@ -8,13 +8,284 @@ from starlette.requests import Request
 from starlette.schemas import SchemaGenerator
 import aiosqlite
 import datetime
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, get_type_hints, get_origin, get_args, TypedDict
 import os
 import json
 from jsonschema import validate, ValidationError
+import inspect
+import functools
 
 
-# JSON Schemas
+# Decorator for defining endpoints with type annotations
+def endpoint(method: str, path: str):
+    """
+    Decorator to define API endpoints with type annotations.
+
+    Usage:
+    @endpoint("POST", "/posts/{post_id:int}")
+    async def update_post(post: PostUpdate) -> PostUpdateResponse:
+        ...
+    """
+    def decorator(func):
+        # Get type hints for the function
+        try:
+            type_hints = get_type_hints(func)
+        except Exception:
+            # If there's an issue getting type hints, use empty dict
+            type_hints = {}
+
+        # Extract input and output types
+        param_types = {}
+        for name, param in inspect.signature(func).parameters.items():
+            if name != 'request':  # Skip the request parameter
+                param_types[name] = type_hints.get(name)
+
+        return_type = type_hints.get('return', None)
+
+        # Convert TypedDict to JSON schema
+        def typed_dict_to_schema(typed_dict_type):
+            if not hasattr(typed_dict_type, '__annotations__'):
+                return {}
+
+            properties = {}
+            required = []
+
+            for field_name, field_type in typed_dict_type.__annotations__.items():
+                # Handle basic types
+                if field_type == str:
+                    field_schema = {"type": "string"}
+                elif field_type == int:
+                    field_schema = {"type": "integer"}
+                elif field_type == float:
+                    field_schema = {"type": "number"}
+                elif field_type == bool:
+                    field_schema = {"type": "boolean"}
+                elif hasattr(field_type, '__origin__') and field_type.__origin__ is list:
+                    # Handle List[T]
+                    inner_type = field_type.__args__[0] if field_type.__args__ else {}
+                    field_schema = {"type": "array", "items": typed_dict_to_schema(inner_type) if hasattr(inner_type, '__annotations__') else {}}
+                elif hasattr(field_type, '__args__') and len(field_type.__args__) > 0:
+                    # Handle Optional[T] and similar
+                    inner_type = field_type.__args__[0]
+                    if inner_type == str:
+                        field_schema = {"type": "string"}
+                    elif inner_type == int:
+                        field_schema = {"type": "integer"}
+                    elif inner_type == float:
+                        field_schema = {"type": "number"}
+                    elif inner_type == bool:
+                        field_schema = {"type": "boolean"}
+                    elif hasattr(inner_type, '__annotations__'):
+                        field_schema = typed_dict_to_schema(inner_type)
+                    else:
+                        field_schema = {"type": "object", "properties": {}}
+                elif hasattr(field_type, '__annotations__'):
+                    # Handle complex types like TypedDict
+                    field_schema = typed_dict_to_schema(field_type)
+                else:
+                    # For other complex types, default to object
+                    field_schema = {"type": "object", "properties": {}}
+
+                properties[field_name] = field_schema
+                required.append(field_name)
+
+            return {
+                "type": "object",
+                "properties": properties,
+                "required": required
+            }
+
+        # Create a wrapper function that handles the request/response
+        async def wrapper(request):
+            # Get the actual parameters from the request
+            params = {}
+
+            # Extract path parameters
+            path_param_names = []
+            for param_name in request.path_params:
+                if param_name in param_types:
+                    param_type = param_types[param_name]
+                    if param_type == int:
+                        params[param_name] = int(request.path_params[param_name])
+                    else:
+                        params[param_name] = request.path_params[param_name]
+                    path_param_names.append(param_name)
+
+            # Extract body parameters if there's a body parameter in the function
+            actual_body_param_name = None
+            actual_body_param_type = None
+            for name, param_type in param_types.items():
+                if name not in path_param_names:  # Not a path parameter
+                    actual_body_param_name = name
+                    actual_body_param_type = param_type
+                    break
+
+            # If there's a body parameter, parse the request body
+            if actual_body_param_name and actual_body_param_type:
+                try:
+                    request_body = await request.json()
+                except Exception:
+                    return JSONResponse({'error': 'Invalid JSON'}, status_code=400)
+
+                # Validate against the TypedDict schema if it's a TypedDict
+                if hasattr(actual_body_param_type, '__annotations__'):
+                    # Convert TypedDict to JSON schema for validation
+                    body_schema = typed_dict_to_schema(actual_body_param_type)
+                    try:
+                        validate(instance=request_body, schema=body_schema)
+                    except ValidationError as e:
+                        return JSONResponse({'error': f'Validation error: {e.message}'}, status_code=400)
+
+                params[actual_body_param_name] = request_body
+
+            try:
+                # Call the original function with the extracted parameters
+                result = await func(**params)
+
+                # Return the result as JSON
+                return JSONResponse(result)
+            except ValueError as e:
+                # Handle ValueError exceptions (like "Post not found")
+                return JSONResponse({'error': str(e)}, status_code=404)
+            except Exception as e:
+                # Handle other exceptions
+                return JSONResponse({'error': f'Server error: {str(e)}'}, status_code=500)
+
+        # Manually set the signature to show it takes a request parameter
+        sig = inspect.signature(wrapper)
+        # Create a new signature with just the request parameter
+        new_params = [inspect.Parameter('request', inspect.Parameter.POSITIONAL_OR_KEYWORD)]
+        new_sig = sig.replace(parameters=new_params)
+        wrapper.__signature__ = new_sig
+
+        # Prepare docstring for schema generation
+        description_text = (func.__doc__ or f'Endpoint for {func.__name__}').strip().replace("\n", " ")
+        doc_parts = [
+            f"summary: {func.__name__.replace('_', ' ').title()}",
+            f"description: {description_text}"
+        ]
+
+        # Add path parameters to docstring if any
+        if '{' in path and '}' in path:
+            path_params = []
+            import re
+            for match in re.findall(r'\{(\w+)(?::\w+)?\}', path):
+                path_params.append({
+                    "name": match,
+                    "in": "path",
+                    "required": True,
+                    "schema": {"type": "string"}
+                })
+
+            if path_params:
+                doc_parts.append("parameters:")
+                for param in path_params:
+                    doc_parts.append(f"  - name: {param['name']}")
+                    doc_parts.append(f"    in: path")
+                    doc_parts.append(f"    required: true")
+                    doc_parts.append(f"    schema:")
+                    doc_parts.append(f"      type: string")
+
+        # Determine actual body parameter for docstring
+        path_param_names_for_doc = []
+        import re
+        for match in re.findall(r'\{(\w+)(?::\w+)?\}', path):
+            path_param_names_for_doc.append(match)
+
+        actual_body_param_name_for_doc = None
+        actual_body_param_type_for_doc = None
+        for name, param_type in param_types.items():
+            if name not in path_param_names_for_doc:  # Not a path parameter
+                actual_body_param_name_for_doc = name
+                actual_body_param_type_for_doc = param_type
+                break
+
+        # Add request body schema if there's a body parameter
+        if actual_body_param_name_for_doc and actual_body_param_type_for_doc and hasattr(actual_body_param_type_for_doc, '__annotations__'):
+            body_schema = typed_dict_to_schema(actual_body_param_type_for_doc)
+            doc_parts.append("requestBody:")
+            doc_parts.append("  required: true")
+            doc_parts.append("  content:")
+            doc_parts.append("    application/json:")
+            doc_parts.append("      schema:")
+            # Format the schema properly in the docstring
+            import yaml
+            schema_yaml = yaml.dump(body_schema, default_flow_style=False)
+            schema_lines = schema_yaml.split('\n')
+            for line in schema_lines:
+                if line.strip():
+                    doc_parts.append(f"        {line}")
+
+        # Add response schema if return type is a TypedDict
+        if return_type and hasattr(return_type, '__annotations__'):
+            response_schema = typed_dict_to_schema(return_type)
+            doc_parts.append("responses:")
+            doc_parts.append("  200:")
+            doc_parts.append("    description: Success response")
+            doc_parts.append("    content:")
+            doc_parts.append("      application/json:")
+            doc_parts.append("        schema:")
+            # Format the response schema properly
+            import yaml
+            schema_yaml = yaml.dump(response_schema, default_flow_style=False)
+            schema_lines = schema_yaml.split('\n')
+            for line in schema_lines:
+                if line.strip():
+                    doc_parts.append(f"          {line}")
+
+        wrapper.__doc__ = '\n'.join(doc_parts)
+
+        # Store metadata for route creation
+        wrapper._endpoint_meta = {
+            'method': method,
+            'path': path,
+            'func': wrapper
+        }
+
+        return wrapper
+
+    return decorator
+
+
+# TypedDict definitions for API endpoints
+class PostCreate(TypedDict):
+    title: str
+    content: str
+    author: Optional[str]
+
+
+class PostUpdate(TypedDict):
+    title: str
+    content: str
+    author: Optional[str]
+
+
+class Post(TypedDict):
+    id: int
+    title: str
+    content: str
+    author: str
+    created_at: str
+    updated_at: str
+
+
+class PostListResponse(TypedDict):
+    posts: List[Post]
+
+
+class PostResponse(TypedDict):
+    post: Post
+
+
+class DeleteResponse(TypedDict):
+    message: str
+
+
+class ErrorResponse(TypedDict):
+    error: str
+
+
+# JSON Schemas (for validation)
 POST_SCHEMA = {
     "type": "object",
     "properties": {
@@ -38,11 +309,76 @@ POST_UPDATE_SCHEMA = {
 }
 
 # Define schema components
+def typed_dict_to_json_schema(typed_dict_type):
+    """Convert a TypedDict to a JSON schema"""
+    if not hasattr(typed_dict_type, '__annotations__'):
+        return {}
+
+    properties = {}
+    required = []
+
+    for field_name, field_type in typed_dict_type.__annotations__.items():
+        # Handle basic types
+        if field_type == str:
+            field_schema = {"type": "string"}
+        elif field_type == int:
+            field_schema = {"type": "integer"}
+        elif field_type == float:
+            field_schema = {"type": "number"}
+        elif field_type == bool:
+            field_schema = {"type": "boolean"}
+        elif hasattr(field_type, '__origin__') and field_type.__origin__ is list:
+            # Handle List[T] - for simplicity, assuming List[Post] for now
+            field_schema = {"type": "array", "items": {}}
+        elif hasattr(field_type, '__args__') and len(field_type.__args__) > 0:
+            # Handle Optional[T] and similar
+            inner_type = field_type.__args__[0]
+            if inner_type == str:
+                field_schema = {"type": "string"}
+            elif inner_type == int:
+                field_schema = {"type": "integer"}
+            else:
+                field_schema = {"type": "object", "properties": {}}
+        else:
+            # For complex types like Post, use object with properties
+            if field_type == Post:
+                field_schema = {
+                    "type": "object",
+                    "properties": {
+                        "id": {"type": "integer", "description": "Unique identifier for the post"},
+                        "title": {"type": "string", "description": "Title of the post"},
+                        "content": {"type": "string", "description": "Content of the post"},
+                        "author": {"type": "string", "description": "Author of the post"},
+                        "created_at": {"type": "string", "format": "date-time", "description": "Creation timestamp"},
+                        "updated_at": {"type": "string", "format": "date-time", "description": "Last update timestamp"}
+                    },
+                    "required": ["id", "title", "content", "author", "created_at", "updated_at"]
+                }
+            else:
+                field_schema = {"type": "object", "properties": {}}
+
+        properties[field_name] = field_schema
+        required.append(field_name)
+
+    return {
+        "type": "object",
+        "properties": properties,
+        "required": required
+    }
+
 COMPONENTS = {
     "schemas": {
+        "PostCreate": typed_dict_to_json_schema(PostCreate),
+        "PostUpdate": typed_dict_to_json_schema(PostUpdate),
+        "Post": typed_dict_to_json_schema(Post),
+        "PostListResponse": typed_dict_to_json_schema(PostListResponse),
+        "PostResponse": typed_dict_to_json_schema(PostResponse),
+        "DeleteResponse": typed_dict_to_json_schema(DeleteResponse),
+        "ErrorResponse": typed_dict_to_json_schema(ErrorResponse),
+        # Keep the original schemas for compatibility
         "NewPost": POST_SCHEMA,
         "UpdatePost": POST_UPDATE_SCHEMA,
-        "Post": {
+        "OldPost": {
             "type": "object",
             "properties": {
                 "id": {"type": "integer", "description": "Unique identifier for the post"},
@@ -60,13 +396,6 @@ COMPONENTS = {
                 "error": {"type": "string", "description": "Error message"}
             },
             "required": ["error"]
-        },
-        "DeleteResponse": {
-            "type": "object",
-            "properties": {
-                "message": {"type": "string", "description": "Success message"}
-            },
-            "required": ["message"]
         }
     }
 }
@@ -83,20 +412,10 @@ schema_generator = SchemaGenerator({
 })
 
 
-# API Routes
-async def list_posts(request):
+@endpoint("GET", "/api/posts/")
+async def list_posts() -> List[Post]:
     """
-    summary: List all posts
-    description: Retrieve a list of all blog posts
-    responses:
-      200:
-        description: A list of blog posts
-        content:
-          application/json:
-            schema:
-              type: array
-              items:
-                $ref: '#/components/schemas/Post'
+    Retrieve a list of all blog posts
     """
     async with aiosqlite.connect('blog.db') as db:
         async with db.execute('SELECT * FROM posts ORDER BY created_at DESC') as cursor:
@@ -113,41 +432,19 @@ async def list_posts(request):
                 'updated_at': row[5]
             })
 
-        return JSONResponse(posts)
+        return posts
 
 
-async def get_post(request):
+async def get_post_by_id(post_id: int) -> Optional[Post]:
     """
-    summary: Get a specific post
-    description: Retrieve a single blog post by ID
-    parameters:
-      - name: post_id
-        in: path
-        required: true
-        schema:
-          type: integer
-    responses:
-      200:
-        description: A single blog post
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/Post'
-      404:
-        description: Post not found
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/Error'
+    Helper function to retrieve a single blog post by ID
     """
-    post_id = int(request.path_params['post_id'])
-
     async with aiosqlite.connect('blog.db') as db:
         async with db.execute('SELECT * FROM posts WHERE id = ?', (post_id,)) as cursor:
             row = await cursor.fetchone()
 
         if row is None:
-            return JSONResponse({'error': 'Post not found'}, status_code=404)
+            return None
 
         post = {
             'id': row[0],
@@ -158,47 +455,28 @@ async def get_post(request):
             'updated_at': row[5]
         }
 
-        return JSONResponse(post)
+        return post
 
 
-async def create_post(request):
+@endpoint("GET", "/api/posts/{post_id:int}")
+async def get_post(post_id: int) -> Post:
     """
-    summary: Create a new post
-    description: Create a new blog post
-    requestBody:
-      required: true
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/NewPost'
-    responses:
-      201:
-        description: Post created successfully
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/Post'
-      400:
-        description: Validation error
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/Error'
+    Retrieve a single blog post by ID
     """
-    try:
-        data = await request.json()
-    except Exception:
-        return JSONResponse({'error': 'Invalid JSON'}, status_code=400)
+    post = await get_post_by_id(post_id)
+    if post is None:
+        raise ValueError("Post not found")
+    return post
 
-    # Validate the incoming data against the schema
-    try:
-        validate(instance=data, schema=POST_SCHEMA)
-    except ValidationError as e:
-        return JSONResponse({'error': f'Validation error: {e.message}'}, status_code=400)
 
-    title = data.get('title')
-    content = data.get('content')
-    author = data.get('author', 'Anonymous')
+@endpoint("POST", "/api/posts/")
+async def create_post(post_data: PostCreate) -> Post:
+    """
+    Create a new blog post
+    """
+    title = post_data.get('title')
+    content = post_data.get('content')
+    author = post_data.get('author', 'Anonymous')
 
     async with aiosqlite.connect('blog.db') as db:
         await db.execute(
@@ -215,76 +493,33 @@ async def create_post(request):
         async with db.execute('SELECT * FROM posts WHERE id = ?', (post_id,)) as cursor:
             row = await cursor.fetchone()
 
-        return JSONResponse({
+        created_post = {
             'id': row[0],
             'title': row[1],
             'content': row[2],
             'author': row[3],
             'created_at': row[4],
             'updated_at': row[5]
-        }, status_code=201)
+        }
+
+        return created_post
 
 
-async def update_post(request):
+@endpoint("PUT", "/api/posts/{post_id:int}")
+async def update_post(post_id: int, post_data: PostUpdate) -> Post:
     """
-    summary: Update a specific post
-    description: Update an existing blog post by ID
-    parameters:
-      - name: post_id
-        in: path
-        required: true
-        schema:
-          type: integer
-    requestBody:
-      required: true
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/UpdatePost'
-    responses:
-      200:
-        description: Post updated successfully
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/Post'
-      400:
-        description: Validation error
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/Error'
-      404:
-        description: Post not found
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/Error'
+    Update an existing blog post by ID
     """
-    post_id = int(request.path_params['post_id'])
+    # Check if post exists first
+    existing_post = await get_post_by_id(post_id)
+    if existing_post is None:
+        raise ValueError("Post not found")
 
-    try:
-        data = await request.json()
-    except Exception:
-        return JSONResponse({'error': 'Invalid JSON'}, status_code=400)
-
-    # Validate the incoming data against the update schema
-    try:
-        validate(instance=data, schema=POST_UPDATE_SCHEMA)
-    except ValidationError as e:
-        return JSONResponse({'error': f'Validation error: {e.message}'}, status_code=400)
-
-    title = data.get('title')
-    content = data.get('content')
-    author = data.get('author')
+    title = post_data.get('title')
+    content = post_data.get('content')
+    author = post_data.get('author')
 
     async with aiosqlite.connect('blog.db') as db:
-        async with db.execute('SELECT id FROM posts WHERE id = ?', (post_id,)) as cursor:
-            row = await cursor.fetchone()
-
-        if row is None:
-            return JSONResponse({'error': 'Post not found'}, status_code=404)
-
         await db.execute(
             '''UPDATE posts SET title = ?, content = ?, author = ?, updated_at = CURRENT_TIMESTAMP
                WHERE id = ?''',
@@ -293,61 +528,32 @@ async def update_post(request):
         await db.commit()
 
         # Return the updated post
-        async with db.execute('SELECT * FROM posts WHERE id = ?', (post_id,)) as cursor:
-            row = await cursor.fetchone()
-
-        return JSONResponse({
-            'id': row[0],
-            'title': row[1],
-            'content': row[2],
-            'author': row[3],
-            'created_at': row[4],
-            'updated_at': row[5]
-        })
+        updated_post = await get_post_by_id(post_id)
+        return updated_post
 
 
-async def delete_post(request):
+@endpoint("DELETE", "/api/posts/{post_id:int}")
+async def delete_post(post_id: int) -> DeleteResponse:
     """
-    summary: Delete a specific post
-    description: Delete a blog post by ID
-    parameters:
-      - name: post_id
-        in: path
-        required: true
-        schema:
-          type: integer
-    responses:
-      200:
-        description: Post deleted successfully
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/DeleteResponse'
-      404:
-        description: Post not found
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/Error'
+    Delete a blog post by ID
     """
-    post_id = int(request.path_params['post_id'])
+    # Check if post exists first
+    existing_post = await get_post_by_id(post_id)
+    if existing_post is None:
+        raise ValueError("Post not found")
 
     async with aiosqlite.connect('blog.db') as db:
-        async with db.execute('SELECT id FROM posts WHERE id = ?', (post_id,)) as cursor:
-            row = await cursor.fetchone()
-
-        if row is None:
-            return JSONResponse({'error': 'Post not found'}, status_code=404)
-
         await db.execute('DELETE FROM posts WHERE id = ?', (post_id,))
         await db.commit()
 
-        return JSONResponse({'message': 'Post deleted successfully'})
+    return {'message': 'Post deleted successfully'}
 
 
 # OpenAPI endpoint
 async def openapi_json(request):
-    return schema_generator.OpenAPIResponse(request=request)
+    # Generate schema on demand to ensure it's always up-to-date
+    schema = schema_generator.get_schema(routes=app.routes)
+    return JSONResponse(schema)
 
 
 # Swagger UI endpoint
@@ -374,17 +580,33 @@ async def swagger_ui(request):
     return HTMLResponse(swagger_html)
 
 
-# Define routes
-routes = [
-    Route('/api/posts/', list_posts, methods=['GET']),
-    Route('/api/posts/', create_post, methods=['POST']),
-    Route('/api/posts/{post_id:int}', get_post, methods=['GET']),
-    Route('/api/posts/{post_id:int}', update_post, methods=['PUT']),
-    Route('/api/posts/{post_id:int}', delete_post, methods=['DELETE']),
+# Define routes - collect decorated endpoints
+decorated_endpoints = [
+    list_posts,
+    get_post,
+    create_post,
+    update_post,
+    delete_post
+]
+
+routes = []
+
+# Add routes for decorated endpoints
+for endpoint_func in decorated_endpoints:
+    meta = getattr(endpoint_func, '_endpoint_meta', None)
+    if meta:
+        method = meta['method']
+        path = meta['path']
+        # Use the wrapped function from the metadata
+        wrapped_func = meta['func']
+        routes.append(Route(path, wrapped_func, methods=[method]))
+
+# Add static routes
+routes.extend([
     Route('/openapi.json', openapi_json, methods=['GET']),
     Route('/docs', swagger_ui, methods=['GET']),
     Mount('/', app=StaticFiles(directory='../frontend/public', html=True), name="static"),
-]
+])
 
 # Add CORS middleware
 middleware = [
