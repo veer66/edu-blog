@@ -160,6 +160,10 @@ The API endpoints include JSON Schema validation for request bodies:
 
 All endpoints return appropriate error messages when validation fails.
 
+## License
+
+This project is licensed under the FreeBSD License - see the [LICENSE](LICENSE) file for details.
+
 ## Development
 
 The application follows a clean separation between frontend and backend. The frontend communicates with the backend via HTTP requests to the API endpoints.
