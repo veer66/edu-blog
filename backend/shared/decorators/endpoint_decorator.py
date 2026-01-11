@@ -3,6 +3,7 @@ from typing import get_type_hints, get_origin, get_args, TypedDict
 from jsonschema import validate
 import inspect
 import functools
+import aiosqlite
 
 
 # Define ValidationError for our custom validation
@@ -97,6 +98,10 @@ def endpoint(method: str, path: str):
 
             def validate(data):
                 # Basic type validation based on annotations
+                # First check if data is actually a dictionary-like object
+                if not isinstance(data, dict):
+                    raise ValidationError(f"Expected a dictionary-like object, got {type(data).__name__}")
+
                 for field_name, field_type in typed_dict_type.__annotations__.items():
                     if field_name not in data:
                         # Check if field is required (not Optional)
@@ -112,6 +117,9 @@ def endpoint(method: str, path: str):
                     if field_type == str:
                         if not isinstance(value, str):
                             raise ValidationError(f"Field {field_name} must be a string, got {type(value).__name__}")
+                        # Check for required string fields that cannot be empty
+                        if field_name in ['title', 'content', 'author'] and not value.strip():
+                            raise ValidationError(f"Field {field_name} cannot be empty")
                     elif field_type == int:
                         if not isinstance(value, int):
                             raise ValidationError(f"Field {field_name} must be an integer, got {type(value).__name__}")
@@ -139,6 +147,8 @@ def endpoint(method: str, path: str):
                         inner_type = field_type.__args__[0]
                         if inner_type == str and not isinstance(value, str):
                             raise ValidationError(f"Field {field_name} must be a string, got {type(value).__name__}")
+                        elif inner_type == str and field_name in ['title', 'content', 'author'] and not value.strip():
+                            raise ValidationError(f"Field {field_name} cannot be empty")
                         elif inner_type == int and not isinstance(value, int):
                             raise ValidationError(f"Field {field_name} must be an integer, got {type(value).__name__}")
                         elif inner_type == float and not isinstance(value, (int, float)):
@@ -164,7 +174,10 @@ def endpoint(method: str, path: str):
                 if param_name in param_types:
                     param_type = param_types[param_name]
                     if param_type == int:
-                        params[param_name] = int(request.path_params[param_name])
+                        try:
+                            params[param_name] = int(request.path_params[param_name])
+                        except ValueError:
+                            return JSONResponse({'error': f'Invalid value for {param_name}: must be an integer'}, status_code=400)
                     else:
                         params[param_name] = request.path_params[param_name]
                     path_param_names.append(param_name)
@@ -214,9 +227,19 @@ def endpoint(method: str, path: str):
             except ValueError as e:
                 # Handle ValueError exceptions (like "Post not found")
                 return JSONResponse({'error': str(e)}, status_code=404)
+            except aiosqlite.IntegrityError as e:
+                # Handle database integrity errors (like NOT NULL constraint failures)
+                if "NOT NULL constraint failed" in str(e):
+                    return JSONResponse({'error': f'Database constraint violation: {str(e)}'}, status_code=400)
+                else:
+                    return JSONResponse({'error': f'Database error: {str(e)}'}, status_code=500)
             except Exception as e:
-                # Handle other exceptions
-                return JSONResponse({'error': f'Server error: {str(e)}'}, status_code=500)
+                # Handle other exceptions - check if it's a "not found" error
+                error_msg = str(e)
+                if "not found" in error_msg.lower():
+                    return JSONResponse({'error': error_msg}, status_code=404)
+                else:
+                    return JSONResponse({'error': f'Server error: {error_msg}'}, status_code=500)
 
         # Manually set the signature to show it takes a request parameter
         sig = inspect.signature(wrapper)

@@ -96,10 +96,12 @@ shadow-cljs release app  # For production
 
 The backend includes both traditional unit tests and property-based tests using Hypothesis. Property-based tests automatically generate test cases to validate that the system behaves correctly under various inputs.
 
-To run the tests:
+To run the comprehensive API tests:
 ```bash
-python test_blog.py
+./test.sh
 ```
+
+This script starts the server and runs Schemathesis tests against the API to validate compliance with the OpenAPI specification and to check for various edge cases and potential vulnerabilities.
 
 ## Database Migrations
 

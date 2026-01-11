@@ -5,6 +5,7 @@ from starlette.staticfiles import StaticFiles
 from starlette.middleware import Middleware
 from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
+from starlette.responses import Response
 from starlette.schemas import SchemaGenerator
 import aiosqlite
 import datetime
@@ -251,10 +252,15 @@ async def get_post(post_id: int) -> Post:
     """
     Retrieve a single blog post by ID
     """
-    post = await get_post_by_id(post_id)
-    if post is None:
-        raise ValueError("Post not found")
-    return post
+    try:
+        post = await get_post_by_id(post_id)
+        if post is None:
+            raise ValueError("Post not found")
+        return post
+    except aiosqlite.Error as e:
+        raise Exception(f"Database error retrieving post: {str(e)}")
+    except Exception as e:
+        raise Exception(f"Error retrieving post: {str(e)}")
 
 
 @endpoint("POST", "/api/posts/")
@@ -262,35 +268,51 @@ async def create_post(post_data: PostCreate) -> Post:
     """
     Create a new blog post
     """
-    title = post_data.get('title')
-    content = post_data.get('content')
-    author = post_data.get('author', 'Anonymous')
+    try:
+        title = post_data.get('title')
+        content = post_data.get('content')
+        author = post_data.get('author', 'Anonymous')
 
-    async with aiosqlite.connect('blog.db') as db:
-        await db.execute(
-            'INSERT INTO posts (title, content, author) VALUES (?, ?, ?)',
-            (title, content, author)
-        )
-        await db.commit()
+        # Validate required fields
+        if title is None or not isinstance(title, str) or not title.strip():
+            raise ValueError("Title cannot be empty")
+        if content is None or not isinstance(content, str) or not content.strip():
+            raise ValueError("Content cannot be empty")
+        if author is None or not isinstance(author, str):
+            author = 'Anonymous'
 
-        # Get the ID of the newly inserted post
-        async with db.execute('SELECT last_insert_rowid()') as cursor:
-            post_id = (await cursor.fetchone())[0]
+        async with aiosqlite.connect('blog.db') as db:
+            await db.execute(
+                'INSERT INTO posts (title, content, author) VALUES (?, ?, ?)',
+                (title, content, author)
+            )
+            await db.commit()
 
-        # Return the created post
-        async with db.execute('SELECT * FROM posts WHERE id = ?', (post_id,)) as cursor:
-            row = await cursor.fetchone()
+            # Get the ID of the newly inserted post
+            async with db.execute('SELECT last_insert_rowid()') as cursor:
+                post_id = (await cursor.fetchone())[0]
 
-        created_post = {
-            'id': row[0],
-            'title': row[1],
-            'content': row[2],
-            'author': row[3],
-            'created_at': row[4],
-            'updated_at': row[5]
-        }
+            # Return the created post
+            async with db.execute('SELECT * FROM posts WHERE id = ?', (post_id,)) as cursor:
+                row = await cursor.fetchone()
 
-        return created_post
+            if row is None:
+                raise Exception("Created post could not be retrieved")
+
+            created_post = {
+                'id': row[0],
+                'title': row[1],
+                'content': row[2],
+                'author': row[3],
+                'created_at': row[4],
+                'updated_at': row[5]
+            }
+
+            return created_post
+    except aiosqlite.Error as e:
+        raise Exception(f"Database error creating post: {str(e)}")
+    except Exception as e:
+        raise Exception(f"Error creating post: {str(e)}")
 
 
 @endpoint("PUT", "/api/posts/{post_id:int}")
@@ -298,26 +320,41 @@ async def update_post(post_id: int, post_data: PostUpdate) -> Post:
     """
     Update an existing blog post by ID
     """
-    # Check if post exists first
-    existing_post = await get_post_by_id(post_id)
-    if existing_post is None:
-        raise ValueError("Post not found")
+    try:
+        # Check if post exists first
+        existing_post = await get_post_by_id(post_id)
+        if existing_post is None:
+            raise ValueError("Post not found")
 
-    title = post_data.get('title')
-    content = post_data.get('content')
-    author = post_data.get('author')
+        title = post_data.get('title')
+        content = post_data.get('content')
+        author = post_data.get('author')
 
-    async with aiosqlite.connect('blog.db') as db:
-        await db.execute(
-            '''UPDATE posts SET title = ?, content = ?, author = ?, updated_at = CURRENT_TIMESTAMP
-               WHERE id = ?''',
-            (title, content, author, post_id)
-        )
-        await db.commit()
+        # Validate required fields
+        if title is None or not isinstance(title, str) or not title.strip():
+            raise ValueError("Title cannot be empty")
+        if content is None or not isinstance(content, str) or not content.strip():
+            raise ValueError("Content cannot be empty")
+        if author is None or not isinstance(author, str):
+            author = 'Anonymous'
 
-        # Return the updated post
-        updated_post = await get_post_by_id(post_id)
-        return updated_post
+        async with aiosqlite.connect('blog.db') as db:
+            await db.execute(
+                '''UPDATE posts SET title = ?, content = ?, author = ?, updated_at = CURRENT_TIMESTAMP
+                   WHERE id = ?''',
+                (title, content, author, post_id)
+            )
+            await db.commit()
+
+            # Return the updated post
+            updated_post = await get_post_by_id(post_id)
+            if updated_post is None:
+                raise Exception("Updated post could not be retrieved")
+            return updated_post
+    except aiosqlite.Error as e:
+        raise Exception(f"Database error updating post: {str(e)}")
+    except Exception as e:
+        raise Exception(f"Error updating post: {str(e)}")
 
 
 @endpoint("DELETE", "/api/posts/{post_id:int}")
@@ -325,16 +362,21 @@ async def delete_post(post_id: int) -> DeleteResponse:
     """
     Delete a blog post by ID
     """
-    # Check if post exists first
-    existing_post = await get_post_by_id(post_id)
-    if existing_post is None:
-        raise ValueError("Post not found")
+    try:
+        # Check if post exists first
+        existing_post = await get_post_by_id(post_id)
+        if existing_post is None:
+            raise ValueError("Post not found")
 
-    async with aiosqlite.connect('blog.db') as db:
-        await db.execute('DELETE FROM posts WHERE id = ?', (post_id,))
-        await db.commit()
+        async with aiosqlite.connect('blog.db') as db:
+            await db.execute('DELETE FROM posts WHERE id = ?', (post_id,))
+            await db.commit()
 
-    return {'message': 'Post deleted successfully'}
+        return {'message': 'Post deleted successfully'}
+    except aiosqlite.Error as e:
+        raise Exception(f"Database error deleting post: {str(e)}")
+    except Exception as e:
+        raise Exception(f"Error deleting post: {str(e)}")
 
 
 # OpenAPI endpoint
@@ -401,8 +443,56 @@ routes.extend([
     Mount('/', app=StaticFiles(directory='../frontend/public', html=True), name="static"),
 ])
 
+# Custom middleware to handle TRACE requests properly
+class TraceMethodMiddleware:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and scope["method"] == "TRACE":
+            # For TRACE requests, return 405 with Allow header listing supported methods
+            path = scope["path"]
+
+            # Define allowed methods based on the path pattern
+            if path.startswith("/api/posts/") and "/comments" in path:
+                # Path like /api/posts/{id}/comments - supports GET, POST
+                allowed_methods = ["GET", "POST", "HEAD", "OPTIONS"]
+            elif "/comments/" in path and not path.endswith("/comments"):
+                # Path like /api/comments/{id} - supports GET, PUT, DELETE
+                allowed_methods = ["GET", "PUT", "DELETE", "HEAD", "OPTIONS"]
+            elif path.startswith("/api/posts/") and path.count('/') >= 3:
+                # Path like /api/posts/{id} - supports GET, PUT, DELETE
+                allowed_methods = ["GET", "PUT", "DELETE", "HEAD", "OPTIONS"]
+            elif path.startswith("/api/posts/"):
+                # Path like /api/posts/ - supports GET, POST
+                allowed_methods = ["GET", "POST", "HEAD", "OPTIONS"]
+            elif path.startswith("/api/comments/"):
+                # Path like /api/comments/ - supports GET
+                allowed_methods = ["GET", "HEAD", "OPTIONS"]
+            else:
+                # Default for other paths
+                allowed_methods = ["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"]
+
+            async def send_response(message):
+                if message["type"] == "http.response.start":
+                    message["headers"] = [
+                        (b"allow", ", ".join(allowed_methods).encode()),
+                        (b"content-length", b"0")
+                    ]
+                    message["status"] = 405
+                elif message["type"] == "http.response.body":
+                    message["body"] = b""
+                await send(message)
+
+            await send_response({"type": "http.response.start"})
+            await send_response({"type": "http.response.body", "more_body": False})
+        else:
+            await self.app(scope, receive, send)
+
+
 # Add CORS middleware
 middleware = [
+    Middleware(TraceMethodMiddleware),  # Add trace method middleware first
     Middleware(CORSMiddleware,
                allow_origins=["*"],
                allow_credentials=True,
