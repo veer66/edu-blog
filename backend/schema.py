@@ -1,5 +1,5 @@
 from starlette.schemas import SchemaGenerator
-from typing import Dict, List, Optional, get_type_hints, get_origin, get_args, TypedDict
+from typing import Dict, get_type_hints, get_origin, get_args, TypedDict
 import json
 from jsonschema import validate
 import inspect
@@ -84,13 +84,13 @@ def typed_dict_to_json_schema(typed_dict_type):
 class PostCreate(TypedDict):
     title: str
     content: str
-    author: Optional[str]
+    author: str | None
 
 
 class PostUpdate(TypedDict):
     title: str
     content: str
-    author: str
+    author: str | None
 
 
 class Post(TypedDict):
@@ -105,12 +105,12 @@ class Post(TypedDict):
 class CommentCreate(TypedDict):
     post_id: int
     content: str
-    author: Optional[str]
+    author: str | None
 
 
 class CommentUpdate(TypedDict):
     content: str
-    author: Optional[str]
+    author: str | None
 
 
 class Comment(TypedDict):

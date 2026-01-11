@@ -1,5 +1,5 @@
 from starlette.responses import JSONResponse
-from typing import List, Optional, TypedDict
+from typing import TypedDict
 import aiosqlite
 import json
 from jsonschema import validate, ValidationError
@@ -11,12 +11,12 @@ from shared.decorators.endpoint_decorator import endpoint
 class CommentCreate(TypedDict):
     post_id: int
     content: str
-    author: Optional[str]
+    author: str | None
 
 
 class CommentUpdate(TypedDict):
     content: str
-    author: Optional[str]
+    author: str | None
 
 
 class Comment(TypedDict):
@@ -29,7 +29,7 @@ class Comment(TypedDict):
 
 
 class CommentListResponse(TypedDict):
-    comments: List[Comment]
+    comments: list[Comment]
 
 
 class CommentResponse(TypedDict):
@@ -45,7 +45,7 @@ class ErrorResponse(TypedDict):
 
 
 # Helper function to get a comment by ID
-async def get_comment_by_id(comment_id: int) -> Optional[Comment]:
+async def get_comment_by_id(comment_id: int) -> Comment | None:
     """
     Helper function to retrieve a single comment by ID
     """
@@ -70,7 +70,7 @@ async def get_comment_by_id(comment_id: int) -> Optional[Comment]:
 
 # API Endpoints for comments
 @endpoint("GET", "/api/posts/{post_id:int}/comments")
-async def list_comments(post_id: int) -> List[Comment]:
+async def list_comments(post_id: int) -> list[Comment]:
     """
     Retrieve a list of all comments for a specific blog post
     """

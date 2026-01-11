@@ -1,5 +1,5 @@
 from starlette.responses import JSONResponse
-from typing import List, Optional, TypedDict
+from typing import TypedDict
 import aiosqlite
 import json
 from jsonschema import validate, ValidationError
@@ -11,13 +11,13 @@ from shared.decorators.endpoint_decorator import endpoint
 class PostCreate(TypedDict):
     title: str
     content: str
-    author: Optional[str]
+    author: str | None
 
 
 class PostUpdate(TypedDict):
     title: str
     content: str
-    author: Optional[str]
+    author: str | None
 
 
 class Post(TypedDict):
@@ -30,7 +30,7 @@ class Post(TypedDict):
 
 
 class PostListResponse(TypedDict):
-    posts: List[Post]
+    posts: list[Post]
 
 
 class PostResponse(TypedDict):
@@ -46,7 +46,7 @@ class ErrorResponse(TypedDict):
 
 
 # Helper function to get a post by ID
-async def get_post_by_id(post_id: int) -> Optional[Post]:
+async def get_post_by_id(post_id: int) -> Post | None:
     """
     Helper function to retrieve a single blog post by ID
     """
@@ -71,7 +71,7 @@ async def get_post_by_id(post_id: int) -> Optional[Post]:
 
 # API Endpoints for posts
 @endpoint("GET", "/api/posts/")
-async def list_posts() -> List[Post]:
+async def list_posts() -> list[Post]:
     """
     Retrieve a list of all blog posts
     """

@@ -8,7 +8,7 @@ from starlette.requests import Request
 from starlette.schemas import SchemaGenerator
 import aiosqlite
 import datetime
-from typing import Dict, List, Optional, get_type_hints, get_origin, get_args, TypedDict
+from typing import Dict, get_type_hints, get_origin, get_args, TypedDict
 import os
 import json
 from jsonschema import validate
@@ -33,13 +33,13 @@ from shared.decorators.endpoint_decorator import endpoint
 class PostCreate(TypedDict):
     title: str
     content: str
-    author: Optional[str]
+    author: str | None
 
 
 class PostUpdate(TypedDict):
     title: str
     content: str
-    author: Optional[str]
+    author: str | None
 
 
 class Post(TypedDict):
@@ -52,7 +52,7 @@ class Post(TypedDict):
 
 
 class PostListResponse(TypedDict):
-    posts: List[Post]
+    posts: list[Post]
 
 
 class PostResponse(TypedDict):
@@ -201,7 +201,7 @@ schema_generator = SchemaGenerator({
 
 
 @endpoint("GET", "/api/posts/")
-async def list_posts() -> List[Post]:
+async def list_posts() -> list[Post]:
     """
     Retrieve a list of all blog posts
     """
@@ -223,7 +223,7 @@ async def list_posts() -> List[Post]:
         return posts
 
 
-async def get_post_by_id(post_id: int) -> Optional[Post]:
+async def get_post_by_id(post_id: int) -> Post | None:
     """
     Helper function to retrieve a single blog post by ID
     """
