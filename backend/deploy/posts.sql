@@ -1,4 +1,7 @@
--- Deploy posts_table
+-- Deploy edu-blog:posts to sqlite
+
+BEGIN;
+
 CREATE TABLE posts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     title TEXT NOT NULL,
@@ -7,3 +10,5 @@ CREATE TABLE posts (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+COMMIT;
