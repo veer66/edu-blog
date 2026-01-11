@@ -16,6 +16,8 @@ This project serves as a learning exercise to explore several architectural conc
 
 4. **Generative Testing**: Property-based testing using Hypothesis and API testing with Schemathesis based on OpenAPI schema to validate API behavior and catch edge cases.
 
+5. **Agentic AI Assessment**: Evaluating the capabilities of agentic AI systems, particularly Qwen-code, in generating complex, well-architected applications with proper separation of concerns and adherence to best practices.
+
 ## Technology Stack
 
 ### Backend
@@ -31,7 +33,6 @@ This project serves as a learning exercise to explore several architectural conc
 ## Notes
 
 - **ClojureScript Choice**: This project uses ClojureScript for the frontend because I'm familiar with it, although CLJS+Python is not a common pairing.
-- **AI Generation**: This project was generated using Qwen-code, an AI-powered coding assistant.
 
 ## Setup Instructions
 
